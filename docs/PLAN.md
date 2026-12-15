@@ -15,17 +15,17 @@ Journal Buddy is a personal trading journal for forex/CFD and crypto/futures tra
 | Android app | Kotlin, fully native | Built first. iOS is out of scope for now |
 | API | Rust | The only owner of journal data and the final authority on all calculations |
 
-The designs are in `design/trading-journal.pen`, which opens in Lemon. The frames are:
+The designs are in `design/trading-journal.pen`, which opens in Lemon. The canvas is split into five labelled sections, top to bottom. Prototype links connect the screens, menus and sheets (preview with Ctrl+Enter).
 
-- **Desktop:** `Journal — Dashboard`, `Journal — Trade log`, `Journal — Trade detail`, `Journal — Folder: London session`, `Journal — Analytics`, `Journal — Playbook`, `Journal — Edit setup`, `Journal — Calendar`, `Journal — Daily review`, `Journal — Reports`, `Journal — Settings`
-- **Overlays and dialogs:**
-  - `Overlay — Log trade` (default state)
-  - Four expanded states: `… · rules open`, `… · notes open`, `… · mood open`, `… · fees open`
+- **Desktop screens:** `Journal — Sign in`, `Dashboard`, `Trade log`, `Trade detail`, `Folder: London session`, `Analytics`, `Calendar`, `Daily review`, `Playbook`, `Compare`, `Edit setup`, `Reports`, `Settings`
+- **Desktop overlays & menus:**
+  - `Overlay — Log trade` (default state) and four expanded states: `… · rules open`, `… · notes open`, `… · mood open`, `… · fees open`
   - `Overlay — Search`
-  - `Popover — Account switcher`, `Popover — Filter: Pair`, `Popover — Change risk`
-  - `Dialog — Create folder`, `Dialog — Import CSV`, `Dialog — New report`, `Dialog — Connect account`
-- **Android (app):** `Mobile — Dashboard`, `Mobile — Trades`, `Mobile — Log trade`, `Mobile — Trade detail`, `Mobile — Calendar`, `Mobile — Daily review`, `Mobile — More`
-- **Mobile web:** `Web mobile — Dashboard`, `Web mobile — Trades`, `Web mobile — Menu open`, `Web mobile — Log trade`, `Web mobile — Trade detail`, `Web mobile — Calendar`, `Web mobile — Daily review`
+  - Dropdowns: `Popover — Account switcher`, `Filter: Pair`, `Change risk`, `Setup & variant`, `Pick pair`, `Filter: Setup`, `Filter: Session`, `Filter: Result`, `Date range`, `Screenshot tag`, `Trade actions`, `Add to compare`
+  - `Dialog — Create folder`, `Import CSV`, `New report`, `Connect account`, `New variant`
+- **Android app (`Mobile — …`):** Sign in, Dashboard, Trades, Log trade, Trade detail, Calendar, Daily review, Search, More, Analytics, Playbook, Setup: London breakout, Compare, Reports, Settings, Accounts, Folder: London session
+- **Phone option sheets (`Sheet — …`, shared by Android and mobile web):** Pick pair, Account, Setup & variant, Change risk, Filter trades, Date range, Screenshot tag, Edit limit, Trade actions, Add to compare, Time zone, Show results in, Session times
+- **Mobile web (`Web mobile — …`):** the same screens as Android in a browser frame, with the menu drawer (`Menu open`) instead of the tab bar and More screen. The Android Accounts screen is replaced by the account switcher in the top bar
 
 Ignore the `Mood board` frame. It holds rejected explorations.
 
@@ -163,7 +163,7 @@ Definitions (dir = +1 long, −1 short):
   - a trade beyond max trades per day;
   - a trade within the cool-off after a loss.
 
-  Limits come from the user's risk settings.
+  Limits belong to the trade's setup (risk limits are per playbook setup, not account-wide). The variant's override wins where it sets one. Daily loss stop, max trades per day and cool-off count only that setup's trades in the same account on the same trading day (user's timezone). Trades with no setup have no limits to break.
 - **Rates:** use the latest Frankfurter rate on or before the trade date, and store the rate on the trade so results never change later. If the quote currency equals the account currency, the rate is 1. Treat USDT as USD.
 
 The API recomputes every derived field on create and update. Client values are previews only and are never trusted.
@@ -179,9 +179,9 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
 | `trading_accounts` | name, broker, platform, account_currency, source (`manual`/`csv`/`bybit`/`binance`/`ctrader`/`mt4`/`mt5`), external_account_id, starting_equity, archived |
 | `instruments` | symbol, asset_class (`fx`/`metal`/`index`/`crypto`), base_ccy, quote_ccy, pip_size, contract_size, size_step, price_precision (user-scoped overrides allowed) |
 | `fx_rates` | date, base, quote, rate (global, written by the daily job) |
-| `setups` | name, description, sessions[], instruments[], archived |
+| `setups` | name, description, sessions[], instruments[], archived, risk_per_trade_pct, daily_loss_stop_r, max_trades_per_day, cooloff_minutes (risk limits live here, per setup) |
 | `setup_rules` | setup_id, kind (`entry`/`skip`), text, position (the Base variant's rules) |
-| `setup_variants` | setup_id, key (`A`, `B`, `C`…), name, parent_variant_id, status (`main`/`testing`/`retired`), decide_after_trades (default 20). Every setup has exactly one `main` variant, created with the setup as "A · Base" |
+| `setup_variants` | setup_id, key (`A`, `B`, `C`…), name, parent_variant_id, status (`main`/`testing`/`retired`), decide_after_trades (default 20), optional risk-limit overrides (same four columns, null = use the setup's). Every setup has exactly one `main` variant, created with the setup as "A · Base" |
 | `variant_rule_changes` | variant_id, setup_rule_id (null for an added rule), action (`replace`/`add`/`remove`), text, position. A variant's effective rules = Base rules with these changes applied |
 | `comparisons` | name, items jsonb (2–4 of `{setup_id, variant_id or null for all variants}`), period (saved Compare views) |
 | `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price, target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_pct, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
@@ -193,7 +193,7 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
 | `trade_events` | trade_id, at, kind (`opened`/`stop_moved`/`partial`/`closed`/`note`), data jsonb |
 | `daily_reviews` | date, plan_bias, plan_news, plan_limits, went_well, went_wrong, do_differently, sleep, focus, patience (1–5), reviewed_at |
 | `folders` | name, filter jsonb (account_ids, sessions, setup_ids, instrument_ids, tag_ids, result), position |
-| `risk_settings` | risk_per_trade_pct, daily_loss_stop_r, max_trades_per_day, cooloff_minutes, timezone, session windows jsonb, display_unit (`r`/`money`/`pips`), base_currency |
+| `user_settings` | timezone, session windows jsonb, display_unit (`r`/`money`/`pips`), base_currency |
 | `reports` | name, period_start, period_end, account_ids, include jsonb, snapshot jsonb, auto bool |
 | `sync_runs` | account_id, started_at, finished_at, status, imported, skipped, error (for CSV import now, brokers later) |
 | `import_jobs` | file object key, mapping jsonb, status, counts |
@@ -208,7 +208,7 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
 
 **Endpoints**
 
-- `GET /me`, plus `GET/PUT /settings/risk`
+- `GET /me`, plus `GET/PUT /settings` (timezone, sessions, display, base currency). Risk limits are edited on the setup (`PATCH /setups/{id}`) and optionally overridden on a variant
 - `GET/POST/PATCH /accounts`
 - `GET/POST/PATCH /instruments`
 - `GET /fx-rates?date=` (clients cache this for offline previews)
@@ -316,7 +316,7 @@ Each milestone ends with something the owner can try.
 |---|---|---|
 | M0 | Monorepo skeleton, Compose for dev, Better Auth in web, JWT verification in Rust, **passkey spike on Android** | Sign up/in on web; Rust `/me` returns the user; spike result reported to owner |
 | M1 | `journal-core` with tests; schema + migrations; instruments seed; FX job | Core tests cover every formula in §5, including JPY pairs, XAUUSD, shorts, partial exits |
-| M2 | Trades API (PUT idempotent, filters), setups/rules, tags, risk settings, screenshots via R2 | OpenAPI emitted; TS + Kotlin clients generate |
+| M2 | Trades API (PUT idempotent, filters), setups/rules with per-setup risk limits, variants, tags, user settings, screenshots via R2 | OpenAPI emitted; TS + Kotlin clients generate |
 | M3 | Web: dashboard, trade log, Log trade (two levels, multi-screenshot), trade detail, settings | Owner can log and review trades on desktop and phone browser |
 | M4 | Web: analytics, calendar, daily review, playbook + edit setup + variants, compare, folders, search, reports (CSV + print PDF), CSV import | All desktop and mobile-web frames implemented |
 | M5 | Android: auth, offline queue, all `Mobile — *` screens | Log a trade in airplane mode; it syncs when back online with server-final numbers |
