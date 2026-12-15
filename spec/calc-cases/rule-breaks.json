@@ -1,0 +1,2737 @@
+{
+  "area": "rule-breaks",
+  "description": "Whether a trade breaks its setup's rules, and how. Server only. Docs: PLAN.md §5.",
+  "platforms": [
+    "api"
+  ],
+  "rounding": {
+    "limits": "each of risk (risk_mode with risk_value), daily_loss_stop_r, max_trades_per_day and cooloff_minutes comes from the variant when the variant sets it, else from the setup; null means no limit",
+    "same_day": "daily loss stop, max trades and cool-off look only at other trades of the same setup (any variant) in the same account whose opened_at falls on the same trading day (timezone) as this trade's opened_at",
+    "unchecked_rule": "an effective rule (effective-rules.json) whose check is missing or not followed",
+    "risk_above_limit": "risk_amount > the limit in money: pct → equity_at_open × risk_value ÷ 100, half-even to 2 decimals; amount → risk_value",
+    "after_daily_loss_stop": "adding up realized_r of those trades closed at or before this trade's opened_at, in closing order, the running total reached −daily_loss_stop_r or below. This trade's own result does not matter",
+    "over_max_trades_per_day": "more than max_trades_per_day of those trades, this one included, were opened at or before it (ties by id)",
+    "in_cooloff": "one of those trades with realized_r below 0 closed at c, and c ≤ opened_at < c + cooloff_minutes. 0 is breakeven, not a loss",
+    "order": "breaks are listed as unchecked_rule, risk_above_limit, after_daily_loss_stop, over_max_trades_per_day, in_cooloff; unchecked rules in effective-rule order",
+    "no_setup": "a trade with no setup breaks nothing"
+  },
+  "cases": [
+    {
+      "name": "No setup: nothing to break, whatever the risk or the day",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": null,
+        "variant": null,
+        "rules": {
+          "base": [],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": null,
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "999.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": []
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": null,
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:30:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": null,
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:00:00Z",
+            "closed_at": "2026-03-10T11:50:00Z",
+            "realized_r": "-1.50"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Within every limit",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "A Base rule left unchecked",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": false
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [
+          "unchecked_rule"
+        ],
+        "unchecked_rules": [
+          {
+            "setup_rule_id": "r2",
+            "variant_rule_change_id": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "An effective rule with no check at all counts as unchecked",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [
+          "unchecked_rule"
+        ],
+        "unchecked_rules": [
+          {
+            "setup_rule_id": "r3",
+            "variant_rule_change_id": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "A rule the variant added, left unchecked",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": [
+            {
+              "id": "c1",
+              "setup_rule_id": null,
+              "action": "add",
+              "kind": "entry",
+              "text": "Retest of the range edge",
+              "position": 4
+            }
+          ]
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [
+          "unchecked_rule"
+        ],
+        "unchecked_rules": [
+          {
+            "setup_rule_id": null,
+            "variant_rule_change_id": "c1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A rule the variant removed is not needed",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": [
+            {
+              "id": "c2",
+              "setup_rule_id": "r3",
+              "action": "remove",
+              "kind": null,
+              "text": null,
+              "position": null
+            }
+          ]
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "A replaced rule is checked as the variant words it; a check on the Base rule does not count",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": [
+            {
+              "id": "c3",
+              "setup_rule_id": "r2",
+              "action": "replace",
+              "kind": null,
+              "text": "Break and retest of the range edge",
+              "position": null
+            }
+          ]
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [
+          "unchecked_rule"
+        ],
+        "unchecked_rules": [
+          {
+            "setup_rule_id": null,
+            "variant_rule_change_id": "c3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A replaced rule checked as the variant words it",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": [
+            {
+              "id": "c3",
+              "setup_rule_id": "r2",
+              "action": "replace",
+              "kind": null,
+              "text": "Break and retest of the range edge",
+              "position": null
+            }
+          ]
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": null,
+              "variant_rule_change_id": "c3",
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Risk exactly at a 0.5% limit (192.00 of 38,400.00)",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Risk one cent above a 0.5% limit",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.01",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [
+          "risk_above_limit"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "A % limit becomes money half-even to 2 decimals before comparing (61.72835 → 61.73)",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "61.73",
+          "equity_at_open": "12345.67",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Risk above a fixed-amount limit",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "amount",
+          "risk_value": "150",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "150.01",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [
+          "risk_above_limit"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Variant override raises the risk limit to 1%",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": "pct",
+          "risk_value": "1.0",
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "300.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Variant override sets a fixed amount below the setup's %",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": "amount",
+          "risk_value": "100",
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "150.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": []
+      },
+      "expected": {
+        "breaks": [
+          "risk_above_limit"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Opened after the daily loss stop (2R) was hit",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:40:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:30:00Z",
+            "closed_at": "2026-03-10T10:10:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "after_daily_loss_stop"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Breakeven trade after the stop was hit still breaks the rules",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": "0.00",
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:40:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:30:00Z",
+            "closed_at": "2026-03-10T10:10:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "after_daily_loss_stop"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "A win after the stop was hit does not undo it",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": 5,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:40:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:00:00Z",
+            "closed_at": "2026-03-10T09:20:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t3",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T10:00:00Z",
+            "closed_at": "2026-03-10T11:00:00Z",
+            "realized_r": "1.50"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "after_daily_loss_stop"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "The second loss closed after this trade opened: the stop was not hit yet",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:40:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:30:00Z",
+            "closed_at": "2026-03-10T12:30:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Variant override lowers the daily loss stop to 1R: one -1R loss is enough",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": "1",
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:40:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "after_daily_loss_stop"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Variant override raises the daily loss stop to 3R: two -1R losses no longer stop the day",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": "3",
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:40:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:30:00Z",
+            "closed_at": "2026-03-10T10:10:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Variant leaves the daily loss stop empty: the setup's 1R applies, though the variant overrides other limits",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "1",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": 5,
+          "cooloff_minutes": 10
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T12:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:40:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "after_daily_loss_stop"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Losses on the previous trading day (23:50 Lagos), on another setup or on another account don't count; this trade opened 00:01 Lagos",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-09T23:01:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-09T22:30:00Z",
+            "closed_at": "2026-03-09T22:50:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-09T22:40:00Z",
+            "closed_at": "2026-03-09T22:58:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t3",
+            "account_id": "acc-1",
+            "setup_id": "setup-2",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-09T23:00:00Z",
+            "closed_at": "2026-03-09T23:00:40Z",
+            "realized_r": "-1.50"
+          },
+          {
+            "id": "t4",
+            "account_id": "acc-2",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-09T23:00:10Z",
+            "closed_at": "2026-03-09T23:00:50Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Fourth trade of the day by opened time, past a max of three; other variants of the setup count",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T11:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T15:00:00Z",
+            "realized_r": "1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-b",
+            "opened_at": "2026-03-10T09:00:00Z",
+            "closed_at": "2026-03-10T09:30:00Z",
+            "realized_r": "0.50"
+          },
+          {
+            "id": "t3",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T10:00:00Z",
+            "closed_at": null,
+            "realized_r": null
+          },
+          {
+            "id": "t4",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T13:00:00Z",
+            "closed_at": null,
+            "realized_r": null
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "over_max_trades_per_day"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Variant override lowers max trades per day to two",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": 2,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T11:00:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:30:00Z",
+            "realized_r": "1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:00:00Z",
+            "closed_at": "2026-03-10T09:20:00Z",
+            "realized_r": "0.50"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "over_max_trades_per_day"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Opened 20 minutes after a loss, inside a 30-minute cool-off",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T09:20:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:30:00Z",
+            "closed_at": "2026-03-10T09:00:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "in_cooloff"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "The cool-off ends exactly 30 minutes after the loss closed",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T09:30:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:30:00Z",
+            "closed_at": "2026-03-10T09:00:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Breakeven is not a loss: no cool-off",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T09:10:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:30:00Z",
+            "closed_at": "2026-03-10T09:00:00Z",
+            "realized_r": "0.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "A win starts no cool-off",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T09:10:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:30:00Z",
+            "closed_at": "2026-03-10T09:00:00Z",
+            "realized_r": "0.40"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Variant override sets a 60-minute cool-off",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": 60
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T09:45:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:30:00Z",
+            "closed_at": "2026-03-10T09:00:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "in_cooloff"
+        ],
+        "unchecked_rules": []
+      }
+    },
+    {
+      "name": "Every kind at once",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": "2",
+          "max_trades_per_day": 3,
+          "cooloff_minutes": 30
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T09:20:00Z",
+          "risk_amount": "250.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": false
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:30:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:45:00Z",
+            "closed_at": "2026-03-10T09:00:00Z",
+            "realized_r": "-1.50"
+          },
+          {
+            "id": "t3",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:05:00Z",
+            "closed_at": "2026-03-10T09:10:00Z",
+            "realized_r": "0.20"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [
+          "unchecked_rule",
+          "risk_above_limit",
+          "after_daily_loss_stop",
+          "over_max_trades_per_day",
+          "in_cooloff"
+        ],
+        "unchecked_rules": [
+          {
+            "setup_rule_id": "r1",
+            "variant_rule_change_id": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "Limits the setup leaves empty are not checked",
+      "input": {
+        "timezone": "Africa/Lagos",
+        "setup": {
+          "id": "setup-1",
+          "risk_mode": "pct",
+          "risk_value": "0.5",
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "variant": {
+          "risk_mode": null,
+          "risk_value": null,
+          "daily_loss_stop_r": null,
+          "max_trades_per_day": null,
+          "cooloff_minutes": null
+        },
+        "rules": {
+          "base": [
+            {
+              "id": "r1",
+              "kind": "entry",
+              "text": "Asian range under 30 pips",
+              "position": 1
+            },
+            {
+              "id": "r2",
+              "kind": "entry",
+              "text": "Break closes outside the range",
+              "position": 2
+            },
+            {
+              "id": "r3",
+              "kind": "skip",
+              "text": "No red news within 30 minutes",
+              "position": 3
+            }
+          ],
+          "changes": []
+        },
+        "trade": {
+          "id": "t-new",
+          "account_id": "acc-1",
+          "setup_id": "setup-1",
+          "opened_at": "2026-03-10T09:30:00Z",
+          "risk_amount": "192.00",
+          "equity_at_open": "38400.00",
+          "realized_r": null,
+          "rule_checks": [
+            {
+              "setup_rule_id": "r1",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r2",
+              "variant_rule_change_id": null,
+              "followed": true
+            },
+            {
+              "setup_rule_id": "r3",
+              "variant_rule_change_id": null,
+              "followed": true
+            }
+          ]
+        },
+        "other_trades": [
+          {
+            "id": "t1",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:00:00Z",
+            "closed_at": "2026-03-10T08:30:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t2",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T08:40:00Z",
+            "closed_at": "2026-03-10T09:00:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t3",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:05:00Z",
+            "closed_at": "2026-03-10T09:10:00Z",
+            "realized_r": "-1.00"
+          },
+          {
+            "id": "t4",
+            "account_id": "acc-1",
+            "setup_id": "setup-1",
+            "variant_id": "variant-a",
+            "opened_at": "2026-03-10T09:15:00Z",
+            "closed_at": "2026-03-10T09:25:00Z",
+            "realized_r": "-1.00"
+          }
+        ]
+      },
+      "expected": {
+        "breaks": [],
+        "unchecked_rules": []
+      }
+    }
+  ]
+}

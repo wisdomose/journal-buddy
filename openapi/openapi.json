@@ -54,6 +54,38 @@
         ]
       }
     },
+    "/api/v1/instruments": {
+      "get": {
+        "operationId": "InstrumentsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "instruments"
+        ]
+      }
+    },
     "/api/v1/auth/email-links/check": {
       "post": {
         "operationId": "EmailLinkController_check",
@@ -82,6 +114,59 @@
         },
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/fx-rates": {
+      "get": {
+        "operationId": "FxRatesController_list",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First date (YYYY-MM-DD), inclusive. Defaults to 6 days before `to`.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last date (YYYY-MM-DD), inclusive. Defaults to today (UTC).",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxRatesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A date isn't YYYY-MM-DD, `from` is after `to`, or the range is over 31 days"
+          },
+          "401": {
+            "description": "No session, or it has ended"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "fx-rates"
         ]
       }
     }
@@ -161,6 +246,82 @@
           "emailVerified"
         ]
       },
+      "InstrumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string",
+            "example": "EURUSD"
+          },
+          "assetClass": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "metal",
+              "index",
+              "crypto"
+            ]
+          },
+          "baseCcy": {
+            "type": "string",
+            "nullable": true,
+            "example": "EUR",
+            "description": "null for indices"
+          },
+          "quoteCcy": {
+            "type": "string",
+            "example": "USD"
+          },
+          "pipSize": {
+            "type": "string",
+            "example": "0.0001",
+            "description": "Decimal string"
+          },
+          "contractSize": {
+            "type": "string",
+            "example": "100000",
+            "description": "Decimal string"
+          },
+          "sizeStep": {
+            "type": "string",
+            "example": "0.01",
+            "description": "Decimal string; sizes round down to it"
+          },
+          "pricePrecision": {
+            "type": "number",
+            "example": 5
+          },
+          "needsBrokerCheck": {
+            "type": "boolean",
+            "description": "Seed values not yet checked against the broker"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "global",
+              "user"
+            ],
+            "description": "user: the user's own row, shadowing any global row with that symbol"
+          }
+        },
+        "required": [
+          "id",
+          "symbol",
+          "assetClass",
+          "baseCcy",
+          "quoteCcy",
+          "pipSize",
+          "contractSize",
+          "sizeStep",
+          "pricePrecision",
+          "needsBrokerCheck",
+          "scope"
+        ]
+      },
       "CheckEmailLinkDto": {
         "type": "object",
         "properties": {
@@ -208,6 +369,60 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "FxRateDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The date of this stored rate"
+          },
+          "base": {
+            "type": "string",
+            "example": "EUR"
+          },
+          "quote": {
+            "type": "string",
+            "example": "USD"
+          },
+          "rate": {
+            "type": "string",
+            "example": "1.0850",
+            "description": "1 base = rate quote, as a decimal string"
+          }
+        },
+        "required": [
+          "date",
+          "base",
+          "quote",
+          "rate"
+        ]
+      },
+      "FxRatesDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "rates": {
+            "description": "Every stored row dated from `from` to `to`, by date, base, quote",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FxRateDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "rates"
         ]
       }
     }

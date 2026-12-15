@@ -1,0 +1,77 @@
+{
+  "area": "equity",
+  "description": "An account's equity: starting balance + net P&L of closed trades + deposits − withdrawals. Open trades don't count. With as_of, only trades closed and transactions made at or before that instant count (equity when a trade was opened). Docs: PLAN.md §5.",
+  "platforms": ["api"],
+  "rounding": {
+    "intermediate": "28 significant digits, half-even, after every operation",
+    "equity": "starting_balance + Σ net_pnl (closed trades, in the order listed) + Σ deposits − Σ withdrawals, half-even to 2 decimals"
+  },
+  "cases": [
+    {
+      "name": "Starting balance only",
+      "input": { "starting_balance": "10000.00", "trades": [], "transactions": [], "as_of": null },
+      "expected": { "equity": "10000.00" }
+    },
+    {
+      "name": "Closed trades, a deposit and a withdrawal; the open trade is ignored",
+      "input": {
+        "starting_balance": "10000.00",
+        "trades": [
+          { "status": "closed", "closed_at": "2026-03-02T15:00:00Z", "net_pnl": "290.35" },
+          { "status": "closed", "closed_at": "2026-03-05T11:20:00Z", "net_pnl": "-253.70" },
+          { "status": "open", "closed_at": null, "net_pnl": null },
+          { "status": "closed", "closed_at": "2026-03-09T10:00:00Z", "net_pnl": "466.61" }
+        ],
+        "transactions": [
+          { "kind": "deposit", "amount": "5000.00", "at": "2026-03-04T09:00:00Z" },
+          { "kind": "withdrawal", "amount": "1500.00", "at": "2026-03-10T09:00:00Z" }
+        ],
+        "as_of": null
+      },
+      "expected": { "equity": "14003.26" }
+    },
+    {
+      "name": "As of a moment: later trades and transactions don't count yet",
+      "input": {
+        "starting_balance": "10000.00",
+        "trades": [
+          { "status": "closed", "closed_at": "2026-03-02T15:00:00Z", "net_pnl": "290.35" },
+          { "status": "closed", "closed_at": "2026-03-05T11:20:00Z", "net_pnl": "-253.70" },
+          { "status": "closed", "closed_at": "2026-03-09T10:00:00Z", "net_pnl": "466.61" }
+        ],
+        "transactions": [
+          { "kind": "deposit", "amount": "5000.00", "at": "2026-03-04T09:00:00Z" },
+          { "kind": "withdrawal", "amount": "1500.00", "at": "2026-03-10T09:00:00Z" }
+        ],
+        "as_of": "2026-03-06T00:00:00Z"
+      },
+      "expected": { "equity": "15036.65" }
+    },
+    {
+      "name": "A trade closed exactly at as_of counts",
+      "input": {
+        "starting_balance": "10000.00",
+        "trades": [
+          { "status": "closed", "closed_at": "2026-03-09T10:00:00Z", "net_pnl": "466.61" }
+        ],
+        "transactions": [],
+        "as_of": "2026-03-09T10:00:00Z"
+      },
+      "expected": { "equity": "10466.61" }
+    },
+    {
+      "name": "Losses and a withdrawal can take equity below zero",
+      "input": {
+        "starting_balance": "500.00",
+        "trades": [
+          { "status": "closed", "closed_at": "2026-04-01T12:00:00Z", "net_pnl": "-620.40" }
+        ],
+        "transactions": [
+          { "kind": "withdrawal", "amount": "100.00", "at": "2026-03-30T12:00:00Z" }
+        ],
+        "as_of": null
+      },
+      "expected": { "equity": "-220.40" }
+    }
+  ]
+}

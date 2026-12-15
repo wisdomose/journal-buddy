@@ -1,0 +1,48 @@
+{
+  "area": "pips",
+  "description": "Pips shown next to stop and target in Log trade (distance from entry, never negative), and a closed trade's result in pips (signed by direction). Docs: PLAN.md §5.",
+  "platforms": ["api", "android"],
+  "rounding": {
+    "intermediate": "28 significant digits, half-even, after every operation, in the order written below",
+    "stop_pips": "|stop − entry| ÷ pip_size, half-even to 1 decimal. null without a stop",
+    "target_pips": "|target − entry| ÷ pip_size, half-even to 1 decimal. null without a target",
+    "result_pips": "dir × (exit − entry) ÷ pip_size, half-even to 1 decimal. dir is +1 long, −1 short. null without an exit"
+  },
+  "cases": [
+    {
+      "name": "EURUSD long",
+      "input": { "direction": "long", "pip_size": "0.0001", "entry": "1.08450", "stop": "1.08290", "target": "1.08866", "exit": "1.08700" },
+      "expected": { "stop_pips": "16.0", "target_pips": "41.6", "result_pips": "25.0" }
+    },
+    {
+      "name": "USDJPY short stopped out, JPY pip 0.01",
+      "input": { "direction": "short", "pip_size": "0.01", "entry": "157.250", "stop": "157.700", "target": "156.350", "exit": "157.700" },
+      "expected": { "stop_pips": "45.0", "target_pips": "90.0", "result_pips": "-45.0" }
+    },
+    {
+      "name": "GBPJPY long with fractional pips, still open",
+      "input": { "direction": "long", "pip_size": "0.01", "entry": "199.512", "stop": "199.105", "target": "200.733", "exit": null },
+      "expected": { "stop_pips": "40.7", "target_pips": "122.1", "result_pips": null }
+    },
+    {
+      "name": "XAUUSD long, pip 0.1",
+      "input": { "direction": "long", "pip_size": "0.1", "entry": "2650.00", "stop": "2645.50", "target": "2663.25", "exit": "2661.05" },
+      "expected": { "stop_pips": "45.0", "target_pips": "132.5", "result_pips": "110.5" }
+    },
+    {
+      "name": "NAS100 long, pip 1: 70.15 and -35.25 round half-even",
+      "input": { "direction": "long", "pip_size": "1", "entry": "21450.25", "stop": "21380.10", "target": "21660.35", "exit": "21415.00" },
+      "expected": { "stop_pips": "70.2", "target_pips": "210.1", "result_pips": "-35.2" }
+    },
+    {
+      "name": "BTCUSDT short, pip 1",
+      "input": { "direction": "short", "pip_size": "1", "entry": "98500.5", "stop": "99850.0", "target": "94450.0", "exit": "97150.25" },
+      "expected": { "stop_pips": "1349.5", "target_pips": "4050.5", "result_pips": "1350.2" }
+    },
+    {
+      "name": "No stop and no target yet",
+      "input": { "direction": "long", "pip_size": "0.0001", "entry": "1.08450", "stop": null, "target": null, "exit": null },
+      "expected": { "stop_pips": null, "target_pips": null, "result_pips": null }
+    }
+  ]
+}

@@ -22,13 +22,18 @@ const envSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().min(1),
   R2_BUCKET: z.string().min(1),
   ANDROID_APK_CERT_SHA256: sha256Fingerprint,
+  /** Frankfurter exchange rates (PLAN.md §2); tests point it at a stub. */
+  FRANKFURTER_URL: z.url({ protocol: /^https?$/ }).default("https://api.frankfurter.dev"),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
 /** Reads and checks the environment once at startup; a bad value stops the process with every problem listed. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  // A name with nothing after "=" (as .env.example lists them) means unset: optional variables take
+  // their defaults, required ones are reported missing.
+  const set = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
+  const parsed = envSchema.safeParse(set);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((issue) => `  ${issue.path.join(".")}: ${issue.message}`).join("\n");
     throw new Error(`Invalid environment:\n${problems}`);

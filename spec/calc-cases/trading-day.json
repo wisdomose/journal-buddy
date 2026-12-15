@@ -1,0 +1,19 @@
+{
+  "area": "trading-day",
+  "description": "The trading day an instant belongs to. A trading day starts at midnight in the user's time zone setting (an IANA name). Docs: PLAN.md §5.",
+  "platforms": ["api"],
+  "rounding": {
+    "trading_day": "the calendar date of the instant on the wall clock of the given zone; midnight belongs to the new day"
+  },
+  "cases": [
+    { "name": "23:59 in Lagos is still that day", "input": { "at": "2026-03-10T22:59:00Z", "timezone": "Africa/Lagos" }, "expected": { "trading_day": "2026-03-10" } },
+    { "name": "00:01 in Lagos is the next day", "input": { "at": "2026-03-10T23:01:00Z", "timezone": "Africa/Lagos" }, "expected": { "trading_day": "2026-03-11" } },
+    { "name": "Midnight in Lagos starts the new day", "input": { "at": "2026-03-10T23:00:00Z", "timezone": "Africa/Lagos" }, "expected": { "trading_day": "2026-03-11" } },
+    { "name": "New York, the night before clocks go forward", "input": { "at": "2026-03-08T04:30:00Z", "timezone": "America/New_York" }, "expected": { "trading_day": "2026-03-07" } },
+    { "name": "New York, after clocks went forward", "input": { "at": "2026-03-08T07:30:00Z", "timezone": "America/New_York" }, "expected": { "trading_day": "2026-03-08" } },
+    { "name": "London, 00:30 BST on the day clocks go back", "input": { "at": "2026-10-24T23:30:00Z", "timezone": "Europe/London" }, "expected": { "trading_day": "2026-10-25" } },
+    { "name": "London, 23:30 GMT on the day clocks went back", "input": { "at": "2026-10-25T23:30:00Z", "timezone": "Europe/London" }, "expected": { "trading_day": "2026-10-25" } },
+    { "name": "Tokyo is already the next day", "input": { "at": "2026-03-10T15:30:00Z", "timezone": "Asia/Tokyo" }, "expected": { "trading_day": "2026-03-11" } },
+    { "name": "UTC", "input": { "at": "2026-12-31T23:59:59Z", "timezone": "UTC" }, "expected": { "trading_day": "2026-12-31" } }
+  ]
+}

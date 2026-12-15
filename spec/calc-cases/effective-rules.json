@@ -1,0 +1,133 @@
+{
+  "area": "effective-rules",
+  "description": "A variant's effective rules: the setup's Base rules with the variant's changes applied (replace, add, remove). Each effective rule is either a Base rule as it is (setup_rule_id) or a variant change (variant_rule_change_id): a replaced rule is the change, because the change holds its wording. Trade rule checks point at these. Docs: PLAN.md §5, §6.",
+  "platforms": ["api"],
+  "rounding": {
+    "replace": "the Base rule's place is taken by the change: its text, its kind if set (else the Base rule's), its position if set (else the Base rule's)",
+    "add": "a new rule with the change's kind, text and position",
+    "remove": "the Base rule is left out",
+    "order": "by position; at equal positions a Base rule's slot (the Base rule, or the change that replaced it) before an added rule; then by id (a Base slot by the Base rule's id, an added rule by the change's id)"
+  },
+  "cases": [
+    {
+      "name": "No changes: the Base rules in order",
+      "input": {
+        "base": [
+          { "id": "r2", "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "id": "r1", "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "id": "r3", "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ],
+        "changes": []
+      },
+      "expected": {
+        "rules": [
+          { "setup_rule_id": "r1", "variant_rule_change_id": null, "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "setup_rule_id": "r2", "variant_rule_change_id": null, "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "setup_rule_id": "r3", "variant_rule_change_id": null, "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ]
+      }
+    },
+    {
+      "name": "A replaced rule is the change, in the Base rule's place",
+      "input": {
+        "base": [
+          { "id": "r1", "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "id": "r2", "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "id": "r3", "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ],
+        "changes": [
+          { "id": "c1", "setup_rule_id": "r2", "action": "replace", "kind": null, "text": "Break and retest of the range edge", "position": null }
+        ]
+      },
+      "expected": {
+        "rules": [
+          { "setup_rule_id": "r1", "variant_rule_change_id": null, "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "setup_rule_id": null, "variant_rule_change_id": "c1", "kind": "entry", "text": "Break and retest of the range edge", "position": 2 },
+          { "setup_rule_id": "r3", "variant_rule_change_id": null, "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ]
+      }
+    },
+    {
+      "name": "An added rule at a Base rule's position comes after it",
+      "input": {
+        "base": [
+          { "id": "r1", "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "id": "r2", "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "id": "r3", "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ],
+        "changes": [
+          { "id": "c2", "setup_rule_id": null, "action": "add", "kind": "skip", "text": "No trades after 15:00", "position": 2 }
+        ]
+      },
+      "expected": {
+        "rules": [
+          { "setup_rule_id": "r1", "variant_rule_change_id": null, "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "setup_rule_id": "r2", "variant_rule_change_id": null, "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "setup_rule_id": null, "variant_rule_change_id": "c2", "kind": "skip", "text": "No trades after 15:00", "position": 2 },
+          { "setup_rule_id": "r3", "variant_rule_change_id": null, "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ]
+      }
+    },
+    {
+      "name": "Remove one rule and add another in its place",
+      "input": {
+        "base": [
+          { "id": "r1", "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "id": "r2", "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "id": "r3", "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ],
+        "changes": [
+          { "id": "c3", "setup_rule_id": "r1", "action": "remove", "kind": null, "text": null, "position": null },
+          { "id": "c4", "setup_rule_id": null, "action": "add", "kind": "entry", "text": "Asian range under 40 pips", "position": 1 }
+        ]
+      },
+      "expected": {
+        "rules": [
+          { "setup_rule_id": null, "variant_rule_change_id": "c4", "kind": "entry", "text": "Asian range under 40 pips", "position": 1 },
+          { "setup_rule_id": "r2", "variant_rule_change_id": null, "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "setup_rule_id": "r3", "variant_rule_change_id": null, "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ]
+      }
+    },
+    {
+      "name": "A replacement can move the rule and change its kind",
+      "input": {
+        "base": [
+          { "id": "r1", "kind": "entry", "text": "Asian range under 30 pips", "position": 1 },
+          { "id": "r2", "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "id": "r3", "kind": "skip", "text": "No red news within 30 minutes", "position": 3 }
+        ],
+        "changes": [
+          { "id": "c5", "setup_rule_id": "r1", "action": "replace", "kind": "skip", "text": "Skip when the Asian range is over 30 pips", "position": 5 }
+        ]
+      },
+      "expected": {
+        "rules": [
+          { "setup_rule_id": "r2", "variant_rule_change_id": null, "kind": "entry", "text": "Break closes outside the range", "position": 2 },
+          { "setup_rule_id": "r3", "variant_rule_change_id": null, "kind": "skip", "text": "No red news within 30 minutes", "position": 3 },
+          { "setup_rule_id": null, "variant_rule_change_id": "c5", "kind": "skip", "text": "Skip when the Asian range is over 30 pips", "position": 5 }
+        ]
+      }
+    },
+    {
+      "name": "A replacement keeps the Base rule's slot ahead of a rule added at the same position, whatever the ids",
+      "input": {
+        "base": [
+          { "id": "r1", "kind": "entry", "text": "a", "position": 1 },
+          { "id": "r2", "kind": "entry", "text": "b", "position": 2 }
+        ],
+        "changes": [
+          { "id": "c9", "setup_rule_id": "r2", "action": "replace", "kind": null, "text": "b2", "position": null },
+          { "id": "c1", "setup_rule_id": null, "action": "add", "kind": "skip", "text": "new", "position": 2 }
+        ]
+      },
+      "expected": {
+        "rules": [
+          { "setup_rule_id": "r1", "variant_rule_change_id": null, "kind": "entry", "text": "a", "position": 1 },
+          { "setup_rule_id": null, "variant_rule_change_id": "c9", "kind": "entry", "text": "b2", "position": 2 },
+          { "setup_rule_id": null, "variant_rule_change_id": "c1", "kind": "skip", "text": "new", "position": 2 }
+        ]
+      }
+    }
+  ]
+}

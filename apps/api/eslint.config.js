@@ -17,11 +17,12 @@ export default tseslint.config(
     },
   },
   {
-    // Tests read untyped JSON responses; checking each field's type there adds noise, not safety.
+    // Tests read untyped JSON (responses, spec/calc-cases); checking each field's type there adds noise, not safety.
     files: ["test/**/*.ts"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-member-access": "off",
     },

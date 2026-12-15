@@ -1,0 +1,46 @@
+{
+  "area": "sessions",
+  "description": "A trade's session from its entry time. Sessions are built in, each in its own city's clock, so they move when that city changes its clocks. Docs: PLAN.md §5.",
+  "platforms": ["api", "android"],
+  "rounding": {
+    "sessions": "asia 09:00–18:00 Asia/Tokyo; london 08:00–17:00 Europe/London; new_york 08:00–17:00 America/New_York. Each includes its start and excludes its end, read on the wall clock of its own zone, every day of the week",
+    "overlap": "inside both london and new_york → overlap",
+    "asia_and_london": "inside both asia and london (London's first hour) → london",
+    "none": "inside no session → null"
+  },
+  "cases": [
+    { "name": "Normal day: Tokyo midday", "input": { "at": "2026-06-15T03:00:00Z" }, "expected": { "session": "asia" }, "note": "12:00 Tokyo" },
+    { "name": "Normal day: Asia opens at 09:00 Tokyo", "input": { "at": "2026-06-15T00:00:00Z" }, "expected": { "session": "asia" }, "note": "09:00 Tokyo" },
+    { "name": "Normal day: London's first hour is London, not Asia", "input": { "at": "2026-06-15T07:30:00Z" }, "expected": { "session": "london" }, "note": "08:30 London (BST), 16:30 Tokyo" },
+    { "name": "Normal day: Asia ends at 18:00 Tokyo", "input": { "at": "2026-06-15T09:00:00Z" }, "expected": { "session": "london" }, "note": "18:00 Tokyo, 10:00 London" },
+    { "name": "Normal day: London morning", "input": { "at": "2026-06-15T10:00:00Z" }, "expected": { "session": "london" }, "note": "11:00 London" },
+    { "name": "Normal day: London and New York overlap", "input": { "at": "2026-06-15T13:00:00Z" }, "expected": { "session": "overlap" }, "note": "14:00 London, 09:00 New York (EDT)" },
+    { "name": "Normal day: New York afternoon", "input": { "at": "2026-06-15T18:00:00Z" }, "expected": { "session": "new_york" }, "note": "14:00 New York" },
+    { "name": "Normal day: last second of New York", "input": { "at": "2026-06-15T20:59:59Z" }, "expected": { "session": "new_york" }, "note": "16:59:59 New York" },
+    { "name": "Normal day: New York ends at 17:00", "input": { "at": "2026-06-15T21:00:00Z" }, "expected": { "session": null }, "note": "17:00 New York" },
+    { "name": "Normal day: late evening, no session", "input": { "at": "2026-06-15T22:30:00Z" }, "expected": { "session": null }, "note": "18:30 New York, 07:30 Tokyo next day" },
+
+    { "name": "London clocks go forward (29 Mar): the day before, 16:30 UTC is still London, so overlap", "input": { "at": "2026-03-28T16:30:00Z" }, "expected": { "session": "overlap" }, "note": "16:30 London (GMT), 12:30 New York (EDT)" },
+    { "name": "London clocks go forward (29 Mar): 16:30 UTC is after London's close", "input": { "at": "2026-03-29T16:30:00Z" }, "expected": { "session": "new_york" }, "note": "17:30 London (BST), 12:30 New York" },
+    { "name": "London clocks go forward (29 Mar): the day before, 07:30 UTC is before London opens", "input": { "at": "2026-03-28T07:30:00Z" }, "expected": { "session": "asia" }, "note": "07:30 London (GMT), 16:30 Tokyo" },
+    { "name": "London clocks go forward (29 Mar): 07:30 UTC is London's first hour", "input": { "at": "2026-03-29T07:30:00Z" }, "expected": { "session": "london" }, "note": "08:30 London (BST), 16:30 Tokyo" },
+
+    { "name": "London clocks go back (25 Oct): the day before, 16:30 UTC is after London's close", "input": { "at": "2026-10-24T16:30:00Z" }, "expected": { "session": "new_york" }, "note": "17:30 London (BST), 12:30 New York (EDT)" },
+    { "name": "London clocks go back (25 Oct): 16:30 UTC is still London, so overlap", "input": { "at": "2026-10-25T16:30:00Z" }, "expected": { "session": "overlap" }, "note": "16:30 London (GMT), 12:30 New York (EDT)" },
+    { "name": "London clocks go back (25 Oct): the day before, 07:30 UTC is London", "input": { "at": "2026-10-24T07:30:00Z" }, "expected": { "session": "london" }, "note": "08:30 London (BST)" },
+    { "name": "London clocks go back (25 Oct): 07:30 UTC is before London opens", "input": { "at": "2026-10-25T07:30:00Z" }, "expected": { "session": "asia" }, "note": "07:30 London (GMT), 16:30 Tokyo" },
+
+    { "name": "New York clocks go forward (8 Mar): the day before, 12:30 UTC is before New York opens", "input": { "at": "2026-03-07T12:30:00Z" }, "expected": { "session": "london" }, "note": "07:30 New York (EST), 12:30 London" },
+    { "name": "New York clocks go forward (8 Mar): 12:30 UTC is New York, so overlap", "input": { "at": "2026-03-08T12:30:00Z" }, "expected": { "session": "overlap" }, "note": "08:30 New York (EDT), 12:30 London" },
+    { "name": "New York clocks go forward (8 Mar): the day before, 21:30 UTC is still New York", "input": { "at": "2026-03-07T21:30:00Z" }, "expected": { "session": "new_york" }, "note": "16:30 New York (EST)" },
+    { "name": "New York clocks go forward (8 Mar): 21:30 UTC is after New York's close", "input": { "at": "2026-03-08T21:30:00Z" }, "expected": { "session": null }, "note": "17:30 New York (EDT)" },
+
+    { "name": "New York clocks go back (1 Nov): the day before, 12:30 UTC is New York, so overlap", "input": { "at": "2026-10-31T12:30:00Z" }, "expected": { "session": "overlap" }, "note": "08:30 New York (EDT), 12:30 London (GMT)" },
+    { "name": "New York clocks go back (1 Nov): 12:30 UTC is before New York opens", "input": { "at": "2026-11-01T12:30:00Z" }, "expected": { "session": "london" }, "note": "07:30 New York (EST)" },
+    { "name": "New York clocks go back (1 Nov): the day before, 21:30 UTC is after New York's close", "input": { "at": "2026-10-31T21:30:00Z" }, "expected": { "session": null }, "note": "17:30 New York (EDT)" },
+    { "name": "New York clocks go back (1 Nov): 21:30 UTC is still New York", "input": { "at": "2026-11-01T21:30:00Z" }, "expected": { "session": "new_york" }, "note": "16:30 New York (EST)" },
+
+    { "name": "23:59 in Lagos: no session", "input": { "at": "2026-03-10T22:59:00Z" }, "expected": { "session": null }, "note": "23:59 Lagos, 18:59 New York (EDT), 07:59 Tokyo" },
+    { "name": "00:01 in Lagos: no session", "input": { "at": "2026-03-10T23:01:00Z" }, "expected": { "session": null }, "note": "00:01 Lagos, 08:01 Tokyo" }
+  ]
+}

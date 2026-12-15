@@ -2,10 +2,12 @@ packages:
   - apps/api
 
 # Install scripts allowed to run. @scarf/scarf is install telemetry from swagger-ui-dist.
+# msgpackr-extract is an optional native speed-up for BullMQ's msgpackr; the pure-JS path is used.
 allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
   esbuild: true
+  msgpackr-extract: false
 
 minimumReleaseAgeExclude:
   - '@nestjs/common@12.7.0'

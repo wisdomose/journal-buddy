@@ -1,6 +1,9 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Redis } from "ioredis";
 import pg from "pg";
+import { expect } from "vitest";
 import { createApp } from "../src/app.js";
 import { Mailer, type OutgoingEmail } from "../src/auth/email/mailer.js";
 import { loadEnv, type Env } from "../src/config/env.js";
@@ -27,10 +30,48 @@ export class RecordingMailer extends Mailer {
   }
 }
 
+/**
+ * Stands in for api.frankfurter.dev, so no test reaches the real service. `/v2/currencies` lists
+ * `currencies`; `/v2/rates` answers whatever `rates` returns for the request's query, or fails with
+ * `failures[0]` (and drops it) while any are queued. Every request is recorded.
+ */
+export class FrankfurterStub {
+  currencies = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "XAU", "XAG", "BTC", "USDT"];
+  rates: (query: URLSearchParams) => unknown[] = () => [];
+  failures: number[] = [];
+  readonly requests: URL[] = [];
+  private server?: Server;
+
+  async start(): Promise<string> {
+    this.server = createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://stub");
+      this.requests.push(url);
+      const send = (status: number, body: unknown) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+      };
+      if (url.pathname === "/v2/currencies") return send(200, this.currencies.map((iso_code) => ({ iso_code })));
+      if (url.pathname === "/v2/rates") {
+        const failure = this.failures.shift();
+        if (failure) return send(failure, { status: failure, message: "stub failure" });
+        return send(200, this.rates(url.searchParams));
+      }
+      send(404, { status: 404, message: "not found" });
+    });
+    await new Promise<void>((resolve) => this.server!.listen(0, "127.0.0.1", resolve));
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+
+  async stop(): Promise<void> {
+    await new Promise<void>((resolve) => (this.server ? this.server.close(() => resolve()) : resolve()));
+  }
+}
+
 export interface Harness {
   app: NestFastifyApplication;
   env: Env;
   mailer: RecordingMailer;
+  frankfurter: FrankfurterStub;
   redis: Redis;
   url: (path: string) => string;
   close: () => Promise<void>;
@@ -40,7 +81,7 @@ export interface Harness {
  * Boots the real app on a free port against Postgres and Redis from TEST_DATABASE_URL and
  * TEST_REDIS_URL (CI service containers, or `docker run` locally), starting from empty stores.
  */
-export async function startHarness(): Promise<Harness> {
+export async function startHarness(options: { frankfurter?: FrankfurterStub } = {}): Promise<Harness> {
   const databaseUrl = process.env.TEST_DATABASE_URL ?? "postgres://postgres:test@127.0.0.1:55432/journal_test";
   const redisUrl = process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:56379";
 
@@ -52,6 +93,9 @@ export async function startHarness(): Promise<Harness> {
 
   const redis = new Redis(redisUrl);
   await redis.flushdb();
+
+  const frankfurter = options.frankfurter ?? new FrankfurterStub();
+  const frankfurterUrl = await frankfurter.start();
 
   const env = loadEnv({
     NODE_ENV: "test",
@@ -65,6 +109,7 @@ export async function startHarness(): Promise<Harness> {
     R2_SECRET_ACCESS_KEY: "test",
     R2_BUCKET: "test",
     ANDROID_APK_CERT_SHA256: TEST_CERT_SHA256,
+    FRANKFURTER_URL: frankfurterUrl,
   });
   const mailer = new RecordingMailer();
   const app = await createApp(env, { logger: false, mailer });
@@ -77,10 +122,12 @@ export async function startHarness(): Promise<Harness> {
     app,
     env,
     mailer,
+    frankfurter,
     redis,
     url: (path) => `${base}${path}`,
     close: async () => {
       await app.close();
+      await frankfurter.stop();
       redis.disconnect();
     },
   };
@@ -121,4 +168,18 @@ export async function getJson(h: Harness, path: string, headers: Record<string, 
     body = text;
   }
   return { res, body };
+}
+
+export const TEST_PASSWORD = "correct horse battery";
+
+/** Signs up, verifies the email by code, and returns the session token (set-auth-token). */
+export async function signUpAndSignIn(h: Harness, email: string, ip = freshIp()): Promise<string> {
+  const signUp = await postJson(h, "/api/auth/sign-up/email", { email, password: TEST_PASSWORD, name: "Alex" }, { "cf-connecting-ip": ip });
+  expect(signUp.res.status).toBe(200);
+  const { code } = h.mailer.latestTo(email);
+  const verify = await postJson(h, "/api/auth/email-otp/verify-email", { email, otp: code }, { "cf-connecting-ip": ip });
+  expect(verify.res.status).toBe(200);
+  const token = verify.res.headers.get("set-auth-token");
+  expect(token).toBeTruthy();
+  return token!;
 }

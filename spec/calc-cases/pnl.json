@@ -1,0 +1,78 @@
+{
+  "area": "pnl",
+  "description": "Gross and net P&L of a closed trade in the account currency, over one or more exits. For imported trades the broker's own P&L wins when present. Docs: PLAN.md §5.",
+  "platforms": ["api", "android"],
+  "rounding": {
+    "intermediate": "28 significant digits, half-even, after every operation, in the order written below",
+    "gross_pnl": "Σ over exits, in the order listed, of dir × (exit − entry) × exit_size × contract_size × rate; then half-even to 2 decimals. dir is +1 long, −1 short",
+    "net_pnl": "broker_pnl when present (half-even to 2 decimals); otherwise gross_pnl (already rounded) − commission + swap_funding, half-even to 2 decimals",
+    "commission": "a cost in the account currency, entered as a positive number",
+    "swap_funding": "signed, in the account currency: negative is paid, positive is received",
+    "rate": "quote currency → account currency, already chosen (see fx-rates.json)"
+  },
+  "cases": [
+    {
+      "name": "EURUSD long, USD account",
+      "input": { "direction": "long", "entry": "1.08450", "exits": [{ "price": "1.08700", "size": "1.20" }], "contract_size": "100000", "rate": "1", "commission": "8.40", "swap_funding": "-1.25", "broker_pnl": null },
+      "expected": { "gross_pnl": "300.00", "net_pnl": "290.35" }
+    },
+    {
+      "name": "USDJPY short stopped out, USD account",
+      "input": { "direction": "short", "entry": "157.250", "exits": [{ "price": "157.700", "size": "0.86" }], "contract_size": "100000", "rate": "0.0064", "commission": "6.02", "swap_funding": "0", "broker_pnl": null },
+      "expected": { "gross_pnl": "-247.68", "net_pnl": "-253.70" }
+    },
+    {
+      "name": "GBPJPY short, three partial exits, USD account through a cross rate",
+      "input": {
+        "direction": "short", "entry": "199.500",
+        "exits": [{ "price": "199.100", "size": "0.40" }, { "price": "198.700", "size": "0.35" }, { "price": "198.300", "size": "0.25" }],
+        "contract_size": "100000", "rate": "0.006428571429", "commission": "7.00", "swap_funding": "-2.10", "broker_pnl": null
+      },
+      "expected": { "gross_pnl": "475.71", "net_pnl": "466.61" }
+    },
+    {
+      "name": "XAUUSD long, three partial exits",
+      "input": {
+        "direction": "long", "entry": "2650.00",
+        "exits": [{ "price": "2660.00", "size": "0.30" }, { "price": "2675.00", "size": "0.20" }, { "price": "2650.00", "size": "0.50" }],
+        "contract_size": "100", "rate": "1", "commission": "0", "swap_funding": "0", "broker_pnl": null
+      },
+      "expected": { "gross_pnl": "800.00", "net_pnl": "800.00" }
+    },
+    {
+      "name": "NAS100 long loss with overnight financing",
+      "input": { "direction": "long", "entry": "21450.0", "exits": [{ "price": "21415.0", "size": "2.1" }], "contract_size": "1", "rate": "1", "commission": "0", "swap_funding": "-0.85", "broker_pnl": null },
+      "expected": { "gross_pnl": "-73.50", "net_pnl": "-74.35" }
+    },
+    {
+      "name": "BTCUSDT long with fees and funding paid",
+      "input": { "direction": "long", "entry": "98500", "exits": [{ "price": "99850", "size": "0.088" }], "contract_size": "1", "rate": "1", "commission": "8.62", "swap_funding": "-0.37", "broker_pnl": null },
+      "expected": { "gross_pnl": "118.80", "net_pnl": "109.81" }
+    },
+    {
+      "name": "EURUSD short win with swap received",
+      "input": { "direction": "short", "entry": "1.10000", "exits": [{ "price": "1.09540", "size": "0.43" }], "contract_size": "100000", "rate": "1", "commission": "3.01", "swap_funding": "0.45", "broker_pnl": null },
+      "expected": { "gross_pnl": "197.80", "net_pnl": "195.24" }
+    },
+    {
+      "name": "Imported trade: the broker's P&L wins over the computed one",
+      "input": { "direction": "long", "entry": "1.08450", "exits": [{ "price": "1.08700", "size": "1.20" }], "contract_size": "100000", "rate": "1", "commission": "8.40", "swap_funding": "-1.25", "broker_pnl": "289.90" },
+      "expected": { "gross_pnl": "300.00", "net_pnl": "289.90" }
+    },
+    {
+      "name": "Gross of exactly 12.345 rounds half-even down to 12.34",
+      "input": { "direction": "long", "entry": "97000", "exits": [{ "price": "99469", "size": "0.005" }], "contract_size": "1", "rate": "1", "commission": "0.10", "swap_funding": "0", "broker_pnl": null },
+      "expected": { "gross_pnl": "12.34", "net_pnl": "12.24" }
+    },
+    {
+      "name": "Gross of exactly 12.355 rounds half-even up to 12.36",
+      "input": { "direction": "long", "entry": "97000", "exits": [{ "price": "99471", "size": "0.005" }], "contract_size": "1", "rate": "1", "commission": "0.10", "swap_funding": "0", "broker_pnl": null },
+      "expected": { "gross_pnl": "12.36", "net_pnl": "12.26" }
+    },
+    {
+      "name": "EURUSD long on a EUR account (USD to EUR on 2026-06-15)",
+      "input": { "direction": "long", "entry": "1.08450", "exits": [{ "price": "1.08700", "size": "1.20" }], "contract_size": "100000", "rate": "0.8547008547", "commission": "7.20", "swap_funding": "0", "broker_pnl": null },
+      "expected": { "gross_pnl": "256.41", "net_pnl": "249.21" }
+    }
+  ]
+}

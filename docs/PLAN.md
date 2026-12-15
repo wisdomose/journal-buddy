@@ -89,6 +89,7 @@ added later, move them to one tokens file that generates each platform's theme.
 ### Versions checked on 15 Dec 2026 (use the current release of the same major line)
 
 - **npm:** @nestjs/core and @nestjs/platform-fastify 12.7, @nestjs/swagger 12.1, @nestjs/bullmq 12.0, bullmq 6.7, better-auth, @better-auth/passkey and @better-auth/redis-storage 1.7, @thallesp/nestjs-better-auth 2.8, drizzle-orm 0.45, drizzle-kit 0.31, decimal.js 10.6, uuid 14, @aws-sdk/client-s3 3.x, resend 6.45, ioredis 5.11 (the Better Auth Redis storage needs 5.x), zod 4.6, vitest 5.1. Node 24, pnpm 11.22, TypeScript 6.0 (7.0 is out, but typescript-eslint and @nestjs/cli don't support it yet). Nest 12 and Better Auth are ESM-only, so the API is an ES module.
+- **npm (added at M1):** temporal-polyfill 1.0 (Temporal for IANA time zones; see §5), decimal.js 10.6, bullmq 6.7 with @nestjs/bullmq 12.0.
 - **Android (recorded at M0):** Android Gradle Plugin 9.5 (built-in Kotlin), Gradle 9.9, Kotlin 2.5.0, Compose BOM 2026.12.00 (Compose 1.13), compileSdk 37.2 (Compose 1.13 and Navigation 2.10 require it), targetSdk 36, minSdk 28, activity-compose 1.13, lifecycle 2.11, navigation-compose 2.10, core-ktx 1.19, DataStore 1.3, Credential Manager 1.6.0, kotlinx-coroutines 1.11, kotlinx-serialization 1.13, OkHttp 5.5, Retrofit 3.0, Lucide icons (com.composables:icons-lucide-android) 2.2, Geist 1.10 (vercel/geist-font, OFL). Current but not used until later milestones: Room 2.8.5, WorkManager 2.12.0, openapi-generator 7.28.0.
 
 ## 3. Repository layout
@@ -155,9 +156,13 @@ to slow requests down.
 ### Where they live
 
 - **The API's calculation module** (`apps/api/src/calc/`) holds every formula below. It is pure TypeScript with no IO, uses `decimal.js`, and is the final authority. The API recomputes every derived field on create and update, and never trusts client values.
-- **Android keeps a copy of only the formulas its offline screens need:** position size, risk amount, planned R, pips, and realized R / gross / net P&L for a trade closed offline, plus session tagging. Rule breaks, analytics, Compare and reports are computed on the server only.
+- **Android keeps a copy of only the formulas its offline screens need:** position size, risk amount, planned R, pips, and realized R / gross / net P&L for a trade closed offline, plus session tagging and rate selection (choosing a trade's rate from the cached `GET /fx-rates` rows). Rule breaks, analytics, Compare and reports are computed on the server only.
 - **One file of test cases, written once:** `spec/calc-cases/*.json`. Each case is inputs plus expected outputs. The API tests and the Android unit tests both read these files; neither side keeps its own expected values. Cover at least: FX majors, JPY pairs, XAUUSD, an index, crypto in USDT, longs and shorts, partial exits, lot rounding to the size step, a session boundary on each DST change day (London and New York), and trades at 23:59 and 00:01.
-- **Rounding and precision are written in the test files, not left to each language's defaults:** 28 significant digits for intermediate values; sizes always round **down** to `size_step`; money rounds half-even to 2 decimals for display and storage of P&L; R to 2 decimals. Both copies follow the file.
+- **Rounding and precision are written in the test files, not left to each language's defaults:** 28 significant digits, half-even, after every operation, in the order each file's header writes the formula; sizes always round **down** to `size_step`; money rounds half-even to 2 decimals for display and storage of P&L; R to 2 decimals; pips half-even to 1 decimal; a chosen exchange rate half-even to 10 significant digits. Both copies follow the file.
+- **Settled at M1:**
+  - Each case file has an `area`, a `rounding` header and a `platforms` list (`api`, `android`). The API runs every file; Android runs the files marked `android`: `position-size`, `r-multiples`, `pips`, `pnl`, `sessions`, `fx-rates`. Server-only: `equity`, `trading-day`, `effective-rules`, `rule-breaks`. Gradle points the Android unit tests at `spec/calc-cases/` itself; nothing is copied.
+  - Time zones use **Temporal** (`temporal-polyfill`), the date-time API that is now part of JavaScript and mirrors `java.time` on Android. Node 24 doesn't ship it yet; when Node does, the import becomes the global. (The TC39 champions' `@js-temporal/polyfill` is still a 0.x pre-release; Luxon would mean a second date model beside `java.time`.)
+  - Android's copy includes rate selection (`calc/FxRates.kt`), built at M1 for M3's offline Log trade, which chooses from the cached `GET /fx-rates` rows; the `fx-rates` cases are marked for Android.
 - CI runs both suites on any change to `spec/calc-cases/`, the API calc module or the Android calc copy. Changing a formula means changing both copies and adding a case, in one pull request.
 - **Drift warning:** when a trade syncs, the app compares its preview values with the server's and logs any difference.
 - This is a deliberate exception to the "one copy of each fact" rule, chosen by the owner: the copy is small, the server overrides it, and the shared test file enforces it.
@@ -167,14 +172,15 @@ to slow requests down.
 - `stop_distance = |entry − stop|`
 - `planned_r = dir × (target − entry) / stop_distance`
 - `realized_r = dir × (exit − entry) / stop_distance`. With partial exits, `exit` is the size-weighted average exit price. R ignores fees.
+- **R is measured against the first stop** (`trades.stop_price_initial`, agreed at M1). Moving the stop later (to breakeven, say) changes `stop_price` only; planned and realized R keep the first stop's distance.
 - `risk_amount_account_ccy = stop_distance × size × contract_size × rate(quote → account_ccy)`
 - **Equity** of an account = `starting_balance + Σ net_pnl of closed trades + Σ deposits − Σ withdrawals`.
 - **Risk per trade** is either a percentage of equity or a fixed amount in the account currency. It comes from the trade's setup (or its variant's override, §6). The user can change it for a single trade in `Sheet — Change risk` (Risk %, Risk $ or Lots).
 - **A trade with no setup:** Log trade shows a risk field (percentage or fixed amount) in place of the setup's value. It starts empty and the trade can't be saved until it is filled in; the app never guesses a number. No daily limits, rules checklist or rule-break checks apply to it.
 - **Position sizing:** `risk_money = equity × risk_pct` (or the fixed amount); `size = risk_money / (stop_distance × contract_size × rate)`, rounded down to the instrument's `size_step`.
-- `pips = price_move / pip_size`, as shown next to stop and target in the form.
-- `gross_pnl = dir × (exit − entry) × size × contract_size × rate`
-- `net_pnl = gross_pnl − commission + swap_or_funding`. For imported trades, the broker's own P&L wins if it is present.
+- `pips = price_move / pip_size`, as shown next to stop and target in the form (a distance, never negative). A closed trade's result in pips is `dir × (exit − entry) / pip_size`.
+- `gross_pnl = dir × (exit − entry) × size × contract_size × rate`, summed over the exits (each exit's own size), then rounded.
+- `net_pnl = gross_pnl − commission + swap_or_funding`, from the rounded gross. Commission is a positive cost; swap/funding is signed (negative is paid). For imported trades, the broker's own P&L wins if it is present (`trades.broker_pnl`).
 - **Trading day:** starts at midnight in the user's time zone setting.
 - **Sessions are built in and not editable.** Each is defined in its own city's time, so it moves correctly when that city changes its clocks, and is shown converted to the user's time zone:
   - Asia: 09:00–18:00 Asia/Tokyo
@@ -182,6 +188,8 @@ to slow requests down.
   - New York: 08:00–17:00 America/New_York
   - Overlap: the time London and New York share
   - A trade's session is the one containing its entry time. Where London and New York overlap, the session is Overlap. A trade outside every session has no session.
+  - Each session includes its start and excludes its end, on every day of the week.
+  - **Decided at M1, for the owner to confirm:** Asia (until 09:00 UTC) and London share London's opening: one hour in UK winter (08:00–09:00 UTC), two in UK summer (07:00–09:00 UTC). That time counts as **London**, the session that has just opened.
   - These hours were proposed on 15 Dec; the owner confirms them at M1.
 - **Rule breaks.** A trade breaks the rules if any of these is true:
   - one of its variant's effective rules is unchecked;
@@ -191,40 +199,59 @@ to slow requests down.
   - it was opened within the cool-off after a loss. A breakeven trade is not a loss.
 
   Limits come from the trade's setup, and the variant's override wins where it sets one. Daily loss stop, max trades per day and cool-off count only that setup's trades in the same account on the same trading day. Trades with no setup have no limits to break.
+
+  **How each is judged (settled at M1, cases in `spec/calc-cases/rule-breaks.json`):**
+  - "Same trading day" means the other trade was **opened** on this trade's trading day; every variant of the setup counts.
+  - Unchecked: an effective rule (below) with no check, or a check not marked followed. A check on a Base rule doesn't count for a rule the variant replaced.
+  - Risk: compared as money. A percentage limit becomes `equity × % ÷ 100` with the account's equity when the trade opened, rounded to 2 decimals; the trade breaks it when its `risk_amount` is larger.
+  - Daily loss stop: adding up `realized_r` of those trades closed at or before this one opened, in closing order, the total reached `−daily_loss_stop_r`. A later win doesn't undo it.
+  - Max trades per day: more than the limit opened at or before this one, itself included.
+  - Cool-off: opened at or after a losing trade closed and before the cool-off ran out. A loss is `realized_r` below 0; 0 is breakeven.
+  - A variant's risk override sets risk mode and value together.
+- **Effective rules** of a variant: the Base rules with its changes applied. A replaced rule takes the change's wording, and its kind and position when the change sets them. Order is by position; at the same position a Base rule's slot (the Base rule, or the change replacing it) comes before an added rule, then by id.
 - **Rates:** use the latest Frankfurter rate on or before the trade date, and store the rate on the trade so results never change later. If the quote currency equals the account currency, the rate is 1. Treat USDT as USD.
+  - **Settled at M1:** the trade date is the UTC calendar date of `opened_at`. The daily job stores EUR-based rows (Frankfurter's default base). On the latest date on or before the trade date where the pair can be found, try in order: a stored row for the pair, the inverse of one, a cross through EUR, then a cross through USD. Every leg comes from that one date. The result is rounded to 10 significant digits and stored as `fx_rate_used`; all of the trade's money uses that stored value. Cases: `spec/calc-cases/fx-rates.json`.
 
 Instrument specs (`pip_size`, `contract_size`, `size_step`, `price_precision`, base and quote currency) come from a seeded `instruments` table that the user can edit. Seed at least EURUSD, GBPUSD, USDJPY, GBPJPY, XAUUSD, NAS100, BTCUSDT, ETHUSDT and SOLUSDT, with conventional specs (for example FX contract 100,000 and pip 0.0001, or 0.01 for JPY pairs; XAUUSD contract 100 oz). Mark the seed values as needing the owner's broker check.
 
 ## 6. Data model (schema `journal`)
 
-All ids are UUIDv7 (`uuid` package on the API; the app generates its own for anything created offline). Timestamps are `timestamptz` in UTC. Every table has `user_id`, `created_at`, `updated_at`, and a `version int` for optimistic concurrency.
+All ids are UUIDv7 (`uuid` package on the API; the app generates its own for anything created offline). Timestamps are `timestamptz` in UTC. Every table has `user_id`, `created_at`, `updated_at`, and a `version int` for optimistic concurrency (except `fx_rates`, which is global and written only by the job).
 
 | Table | Key columns |
 |---|---|
 | `trading_accounts` | name, broker, platform, account_currency, source (`manual`/`csv`/`bybit`/`binance`/`ctrader`/`mt4`/`mt5`), external_account_id, starting_balance, archived |
 | `account_transactions` | account_id, kind (`deposit`/`withdrawal`), amount, at, note. Feed into equity (§5) |
-| `instruments` | symbol, asset_class (`fx`/`metal`/`index`/`crypto`), base_ccy, quote_ccy, pip_size, contract_size, size_step, price_precision (user-scoped overrides allowed) |
-| `fx_rates` | date, base, quote, rate (global, written by the daily job) |
+| `instruments` | symbol, asset_class (`fx`/`metal`/`index`/`crypto`), base_ccy (null for indices), quote_ccy, pip_size, contract_size, size_step, price_precision, needs_broker_check. Global rows have no user_id; a user's row with the same symbol shadows the global one for that user |
+| `fx_rates` | date, base, quote, rate (global, written by the daily job; EUR-based rows, one per pair per date) |
 | `setups` | name, description, sessions[], instruments[], archived, risk_mode (`pct`/`amount`), risk_value, daily_loss_stop_r, max_trades_per_day, cooloff_minutes |
 | `setup_rules` | setup_id, kind (`entry`/`skip`), text, position (the Base variant's rules) |
 | `setup_variants` | setup_id, key (`A`, `B`, `C`…), name, parent_variant_id, status (`main`/`testing`/`retired`), decide_after_trades (default 20), optional risk-limit overrides (same five columns, null = use the setup's). Every setup has exactly one `main` variant, created with the setup as "A · Base" |
-| `variant_rule_changes` | variant_id, setup_rule_id (null for an added rule), action (`replace`/`add`/`remove`), text, position. A variant's effective rules = Base rules with these changes applied |
-| `comparisons` | name, items jsonb (2–4 of `{setup_id, variant_id or null for all variants}`), period (saved Compare views) |
-| `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price, target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_mode, risk_value, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
+| `variant_rule_changes` | variant_id, setup_rule_id (null for an added rule), action (`replace`/`add`/`remove`), kind, text, position. An added rule needs kind, text and position; a replacement needs text, and keeps the Base rule's kind and position unless it sets them. A variant's effective rules = Base rules with these changes applied |
+| `comparisons` | name, items jsonb (2–4 of `{setup_id, variant_id or null for all variants}`), period_from, period_to (saved Compare views) |
+| `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price (now), stop_price_initial (the first stop set; R is measured against it), target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_mode, risk_value, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, broker_pnl (imports), notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
 | `trade_exits` | trade_id, price, size, at (partial exits) |
-| `trade_rule_checks` | trade_id, setup_rule_id, followed bool (snapshot of rule text) |
+| `trade_rule_checks` | trade_id, then exactly one of setup_rule_id (a Base rule as it is) or variant_rule_change_id (a rule the variant added or replaced): the **effective** rule checked. rule_kind and rule_text are snapshots; followed bool |
 | `tags` | kind (`mood`/`mistake`), name, position |
 | `trade_tags` | trade_id, tag_id |
 | `trade_screenshots` | trade_id, object_key, content_type, bytes, width, height, timeframe_label, position, status (`pending`/`ready`) |
 | `trade_events` | trade_id, at, kind (`opened`/`stop_moved`/`partial`/`closed`/`note`), data jsonb |
 | `daily_reviews` | date, plan_bias, plan_news, plan_limits, went_well, went_wrong, do_differently, sleep, focus, patience (1–5), reviewed_at |
 | `folders` | name, filter jsonb (account_ids, sessions, setup_ids, instrument_ids, tag_ids, result), position |
-| `user_settings` | timezone (IANA name, default `Africa/Lagos`), display_unit (`r`/`money`/`pips`), base_currency |
+| `user_settings` | keyed by user_id: timezone (IANA name, default `Africa/Lagos`), display_unit (`r`/`money`/`pips`), base_currency |
 | `reports` | name, period_start, period_end, account_ids, include jsonb, snapshot jsonb, auto bool |
 | `sync_runs` | account_id, started_at, finished_at, status, imported, skipped, error (for CSV import now, brokers later) |
-| `import_jobs` | file object key, mapping jsonb, status, counts |
+| `import_jobs` | account_id, file object key, mapping jsonb, status, counts |
 
 Session hours are not stored: they are built into the calculation module (§5).
+
+**Settled at M1** (`apps/api/src/db/schema/journal.ts`, migrations in `apps/api/drizzle/`):
+
+- Enums are Postgres enums in schema `journal`; the ones the calculation module also uses (direction, risk mode, rule kind, change action, session) take their values from it.
+- Column sizes: prices `numeric(24,10)`, sizes `numeric(24,8)`, money `numeric(20,2)` (stored rounded), commission and swap `numeric(20,8)` (as entered or imported), rates `numeric(30,16)`, R `numeric(12,2)`.
+- Trades, rules, variants and setups referenced by trades can't be hard-deleted (foreign keys without cascade): archive the setup instead. Deleting the user removes everything of theirs.
+- Full-text search: `trades.search` (notes) and `daily_reviews.search` (all six text fields) are generated English `tsvector` columns with GIN indexes.
+- The instruments seed is migration `0002_instruments_seed.sql`: 19 global rows with fixed ids, all `needs_broker_check`.
 
 ## 7. API (NestJS on Fastify, `/api/v1`, JSON, OpenAPI via @nestjs/swagger)
 
@@ -240,7 +267,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 - `GET /me`, plus `GET/PUT /settings` (time zone, display unit, base currency)
 - `GET/POST/PATCH /accounts`, plus `GET/POST/DELETE /accounts/{id}/transactions` (deposits and withdrawals). `GET /accounts` returns each account's current equity
 - `GET/POST/PATCH /instruments`
-- `GET /fx-rates?date=` (the app caches this for offline previews)
+- `GET /fx-rates?from=&to=`: every stored rate row dated `from` to `to` (inclusive; `to` defaults to today UTC, `from` to 6 days before `to`; at most 31 days, else 400). Every row, not each pair's latest, so the app can run the server's own selection (every leg of a cross from one date) over its cache for offline previews. For a trade date `d`, a range from `d − 6` or earlier to `d` or later gives the server's rate, because the job stores every day, weekends included
 - `PUT /trades/{id}`: an idempotent create-or-update with a client-generated id, which the offline queue relies on. Also `GET /trades` with filters (account, instrument, session, setup, result, tag, date range, folder_id, q), `GET /trades/{id}` and `DELETE /trades/{id}` (soft delete)
 - `POST /trades/{id}/screenshots/upload-url`: returns a presigned R2 PUT URL. The Content-Type is signed, the size is limited to 10 MB, and the URL expires in 10 minutes.
 - `POST /trades/{id}/screenshots/{sid}/confirm`, `PATCH` (timeframe label and position), `DELETE`
@@ -265,7 +292,8 @@ Session hours are not stored: they are built into the calculation module (§5).
 
 **Background jobs (BullMQ on Redis)**
 
-- Daily FX rates fetch at 22:30 UTC
+- Daily FX rates fetch at 22:30 UTC (built at M1): a BullMQ job scheduler on queue `fx-rates`. It asks Frankfurter's `/v2/rates?base=EUR&quotes=…&from=…&to=…` for every currency an instrument quotes in, an account or setting uses, plus USD, GBP, JPY, CHF, CAD, AUD and NZD (USDT counts as USD; codes Frankfurter doesn't know are skipped). Planned per currency: a currency with no row on or before 30 days ago (the first run, or a currency newly needed by an account, setting or instrument) is fetched from 30 days ago; the rest are re-fetched from 3 days before their own latest stored date (at most a year back), because blended rates can still shift. Currencies with the same range share one request. Rows are upserted, so a run can repeat safely. Five tries, 1, 2, 4 and 8 minutes apart.
+  - `FxRatesService.ensureRates(currencies, fromDate)` fetches on demand what is missing before a currency's first stored row (all of it, up to today, for a currency with none), a year per request: for CSV imports of old trades (M2). `chooseStoredRate(from, to, on)` is the server's rate for a trade, `chooseRate` over the stored rows.
 - Monthly auto-report on the 1st
 - Remove screenshot objects still `pending` after 24 hours
 - CSV import processing

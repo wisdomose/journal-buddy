@@ -8,6 +8,20 @@
       "when": 1797338001774,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797351973306,
+      "tag": "0001_journal_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797351974511,
+      "tag": "0002_instruments_seed",
+      "breakpoints": true
     }
   ]
 }

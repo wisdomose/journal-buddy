@@ -1,0 +1,149 @@
+{
+  "area": "fx-rates",
+  "description": "Choosing the rate that converts the quote currency into the account currency, from the stored Frankfurter rows (the daily job stores EUR-based rows). The trade date is the UTC calendar date of opened_at. Docs: PLAN.md §5.",
+  "platforms": ["api", "android"],
+  "rounding": {
+    "intermediate": "28 significant digits, half-even, after every operation",
+    "currencies": "USDT is treated as USD before anything else; the same currency on both sides is rate 1 with no date",
+    "date": "the latest date on or before the trade date on which the pair can be resolved; every leg of a cross comes from that one date",
+    "resolution": "on that date, in this order: a row from → to; the inverse of a row to → from (1 ÷ rate); a cross through EUR (EUR → to ÷ EUR → from, either leg may be a row or the inverse of one); a cross through USD the same way",
+    "rate": "half-even to 10 significant digits; this is the value stored on the trade (fx_rate_used) and used for its money"
+  },
+  "cases": [
+    {
+      "name": "Same currency is 1",
+      "input": { "from": "USD", "to": "USD", "on": "2026-03-03", "rates": [] },
+      "expected": { "rate": "1", "date": null }
+    },
+    {
+      "name": "USDT is treated as USD",
+      "input": { "from": "USDT", "to": "USD", "on": "2026-03-03", "rates": [] },
+      "expected": { "rate": "1", "date": null }
+    },
+    {
+      "name": "A stored row, used as it is",
+      "input": {
+        "from": "EUR", "to": "USD", "on": "2026-03-03",
+        "rates": [
+          { "date": "2026-03-02", "base": "EUR", "quote": "USD", "rate": "1.0800" },
+          { "date": "2026-03-03", "base": "EUR", "quote": "USD", "rate": "1.0850" }
+        ]
+      },
+      "expected": { "rate": "1.085", "date": "2026-03-03" }
+    },
+    {
+      "name": "The inverse of a stored row",
+      "input": {
+        "from": "USD", "to": "EUR", "on": "2026-03-03",
+        "rates": [
+          { "date": "2026-03-03", "base": "EUR", "quote": "USD", "rate": "1.0850" }
+        ]
+      },
+      "expected": { "rate": "0.9216589862", "date": "2026-03-03" }
+    },
+    {
+      "name": "JPY to USD crosses through EUR",
+      "input": {
+        "from": "JPY", "to": "USD", "on": "2026-03-03",
+        "rates": [
+          { "date": "2026-03-03", "base": "EUR", "quote": "USD", "rate": "1.0850" },
+          { "date": "2026-03-03", "base": "EUR", "quote": "JPY", "rate": "163.00" }
+        ]
+      },
+      "expected": { "rate": "0.006656441718", "date": "2026-03-03" }
+    },
+    {
+      "name": "A Saturday trade uses the latest earlier date",
+      "input": {
+        "from": "JPY", "to": "USD", "on": "2026-03-07",
+        "rates": [
+          { "date": "2026-03-03", "base": "EUR", "quote": "USD", "rate": "1.0850" },
+          { "date": "2026-03-03", "base": "EUR", "quote": "JPY", "rate": "163.00" },
+          { "date": "2026-03-06", "base": "EUR", "quote": "USD", "rate": "1.0900" },
+          { "date": "2026-03-06", "base": "EUR", "quote": "JPY", "rate": "163.50" }
+        ]
+      },
+      "expected": { "rate": "0.006666666667", "date": "2026-03-06" }
+    },
+    {
+      "name": "Both legs of a cross come from one date: GBP is missing on the latest date",
+      "input": {
+        "from": "GBP", "to": "USD", "on": "2026-03-06",
+        "rates": [
+          { "date": "2026-03-03", "base": "EUR", "quote": "USD", "rate": "1.0850" },
+          { "date": "2026-03-03", "base": "EUR", "quote": "GBP", "rate": "0.8450" },
+          { "date": "2026-03-06", "base": "EUR", "quote": "USD", "rate": "1.0900" }
+        ]
+      },
+      "expected": { "rate": "1.284023669", "date": "2026-03-03" }
+    },
+    {
+      "name": "A row dated after the trade is never used",
+      "input": {
+        "from": "USDT", "to": "JPY", "on": "2026-03-02",
+        "rates": [
+          { "date": "2026-03-02", "base": "EUR", "quote": "USD", "rate": "1.0800" },
+          { "date": "2026-03-02", "base": "EUR", "quote": "JPY", "rate": "162.00" },
+          { "date": "2026-03-03", "base": "EUR", "quote": "USD", "rate": "1.0850" },
+          { "date": "2026-03-03", "base": "EUR", "quote": "JPY", "rate": "163.00" }
+        ]
+      },
+      "expected": { "rate": "150", "date": "2026-03-02" }
+    },
+    {
+      "name": "No rate on or before the trade date",
+      "input": {
+        "from": "JPY", "to": "USD", "on": "2026-03-01",
+        "rates": [
+          { "date": "2026-03-02", "base": "EUR", "quote": "USD", "rate": "1.0800" },
+          { "date": "2026-03-02", "base": "EUR", "quote": "JPY", "rate": "162.00" }
+        ]
+      },
+      "expected": { "rate": null, "date": null }
+    },
+    {
+      "name": "A row between the two currencies wins over a cross",
+      "input": {
+        "from": "JPY", "to": "USD", "on": "2026-03-03",
+        "rates": [
+          { "date": "2026-03-03", "base": "EUR", "quote": "USD", "rate": "1.0850" },
+          { "date": "2026-03-03", "base": "EUR", "quote": "JPY", "rate": "163.00" },
+          { "date": "2026-03-03", "base": "USD", "quote": "JPY", "rate": "150.00" }
+        ]
+      },
+      "expected": { "rate": "0.006666666667", "date": "2026-03-03" }
+    },
+    {
+      "name": "Cross through USD when there is no EUR row",
+      "input": {
+        "from": "GBP", "to": "JPY", "on": "2026-03-03",
+        "rates": [
+          { "date": "2026-03-03", "base": "USD", "quote": "GBP", "rate": "0.78" },
+          { "date": "2026-03-03", "base": "USD", "quote": "JPY", "rate": "156.00" }
+        ]
+      },
+      "expected": { "rate": "200", "date": "2026-03-03" }
+    },
+    {
+      "name": "GBPJPY on a USD account: JPY to USD on 2026-06-15 (used in position-size.json and pnl.json)",
+      "input": {
+        "from": "JPY", "to": "USD", "on": "2026-06-15",
+        "rates": [
+          { "date": "2026-06-15", "base": "EUR", "quote": "USD", "rate": "1.1700" },
+          { "date": "2026-06-15", "base": "EUR", "quote": "JPY", "rate": "182.00" }
+        ]
+      },
+      "expected": { "rate": "0.006428571429", "date": "2026-06-15" }
+    },
+    {
+      "name": "EURUSD on a EUR account: USD to EUR on 2026-06-15 (used in pnl.json)",
+      "input": {
+        "from": "USD", "to": "EUR", "on": "2026-06-15",
+        "rates": [
+          { "date": "2026-06-15", "base": "EUR", "quote": "USD", "rate": "1.1700" }
+        ]
+      },
+      "expected": { "rate": "0.8547008547", "date": "2026-06-15" }
+    }
+  ]
+}

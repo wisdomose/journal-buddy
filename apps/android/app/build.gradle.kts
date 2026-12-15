@@ -74,6 +74,14 @@ android {
     }
 }
 
+// The shared calculation cases are read where they are (spec/calc-cases at the repository root),
+// never copied: CalcCasesTest runs the files marked for "android" against the app's calc copy.
+val calcCasesDir: File = rootProject.file("../../spec/calc-cases")
+tasks.withType<Test>().configureEach {
+    inputs.dir(calcCasesDir).withPropertyName("calcCases").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("calcCasesDir", calcCasesDir.absolutePath)
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.annotation)

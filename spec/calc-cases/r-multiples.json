@@ -1,0 +1,85 @@
+{
+  "area": "r-multiples",
+  "description": "Stop distance, planned R and realized R. R is measured against the first stop set on the trade (stop_initial), size-weighted over partial exits, and ignores fees. Docs: PLAN.md §5.",
+  "platforms": ["api", "android"],
+  "rounding": {
+    "intermediate": "28 significant digits, half-even, after every operation, in the order written below",
+    "stop_distance": "|entry − stop_initial|, not rounded",
+    "planned_r": "dir × (target − entry) ÷ stop_distance, half-even to 2 decimals. dir is +1 long, −1 short. null without a target or when stop_distance is 0",
+    "average_exit": "Σ(price × size) ÷ Σ size, summed in the order listed, not rounded",
+    "realized_r": "dir × (average_exit − entry) ÷ stop_distance, half-even to 2 decimals. null without exits or when stop_distance is 0"
+  },
+  "cases": [
+    {
+      "name": "EURUSD long, still open",
+      "input": { "direction": "long", "entry": "1.08450", "stop_initial": "1.08290", "target": "1.08866", "exits": [] },
+      "expected": { "stop_distance": "0.0016", "planned_r": "2.60", "realized_r": null }
+    },
+    {
+      "name": "EURUSD long closed in profit; 1.5625 rounds half-even to 1.56",
+      "input": { "direction": "long", "entry": "1.08450", "stop_initial": "1.08290", "target": "1.08866", "exits": [{ "price": "1.08700", "size": "1.20" }] },
+      "expected": { "stop_distance": "0.0016", "planned_r": "2.60", "realized_r": "1.56" }
+    },
+    {
+      "name": "USDJPY short stopped out",
+      "input": { "direction": "short", "entry": "157.250", "stop_initial": "157.700", "target": "156.350", "exits": [{ "price": "157.700", "size": "0.86" }] },
+      "expected": { "stop_distance": "0.450", "planned_r": "2.00", "realized_r": "-1.00" }
+    },
+    {
+      "name": "XAUUSD long, three partial exits, the last at breakeven",
+      "input": {
+        "direction": "long", "entry": "2650.00", "stop_initial": "2640.00", "target": "2680.00",
+        "exits": [{ "price": "2660.00", "size": "0.30" }, { "price": "2675.00", "size": "0.20" }, { "price": "2650.00", "size": "0.50" }]
+      },
+      "expected": { "stop_distance": "10.00", "planned_r": "3.00", "realized_r": "0.80" }
+    },
+    {
+      "name": "GBPJPY short, three partial exits",
+      "input": {
+        "direction": "short", "entry": "199.500", "stop_initial": "199.900", "target": "198.300",
+        "exits": [{ "price": "199.100", "size": "0.40" }, { "price": "198.700", "size": "0.35" }, { "price": "198.300", "size": "0.25" }]
+      },
+      "expected": { "stop_distance": "0.400", "planned_r": "3.00", "realized_r": "1.85" }
+    },
+    {
+      "name": "Stop later moved to breakeven: R is still measured against the first stop",
+      "input": { "direction": "long", "entry": "1.08450", "stop_initial": "1.08290", "stop_current": "1.08450", "target": "1.08866", "exits": [{ "price": "1.08450", "size": "1.20" }] },
+      "expected": { "stop_distance": "0.0016", "planned_r": "2.60", "realized_r": "0.00" }
+    },
+    {
+      "name": "R of exactly 1.125 rounds half-even down to 1.12",
+      "input": { "direction": "long", "entry": "1.10000", "stop_initial": "1.09200", "target": "1.11000", "exits": [{ "price": "1.10900", "size": "0.50" }] },
+      "expected": { "stop_distance": "0.008", "planned_r": "1.25", "realized_r": "1.12" }
+    },
+    {
+      "name": "R of exactly 1.135 rounds half-even up to 1.14",
+      "input": { "direction": "long", "entry": "1.10000", "stop_initial": "1.09200", "target": "1.11000", "exits": [{ "price": "1.10908", "size": "0.50" }] },
+      "expected": { "stop_distance": "0.008", "planned_r": "1.25", "realized_r": "1.14" }
+    },
+    {
+      "name": "BTCUSDT short closed at 1R",
+      "input": { "direction": "short", "entry": "98500", "stop_initial": "99850", "target": "94450", "exits": [{ "price": "97150", "size": "0.088" }] },
+      "expected": { "stop_distance": "1350", "planned_r": "3.00", "realized_r": "1.00" }
+    },
+    {
+      "name": "NAS100 long closed at a half-R loss",
+      "input": { "direction": "long", "entry": "21450.0", "stop_initial": "21380.0", "target": "21660.0", "exits": [{ "price": "21415.0", "size": "2.1" }] },
+      "expected": { "stop_distance": "70.0", "planned_r": "3.00", "realized_r": "-0.50" }
+    },
+    {
+      "name": "Target on the wrong side gives a negative planned R",
+      "input": { "direction": "long", "entry": "1.08450", "stop_initial": "1.08290", "target": "1.08400", "exits": [] },
+      "expected": { "stop_distance": "0.0016", "planned_r": "-0.31", "realized_r": null }
+    },
+    {
+      "name": "No target: no planned R",
+      "input": { "direction": "short", "entry": "1.10000", "stop_initial": "1.10230", "target": null, "exits": [{ "price": "1.09540", "size": "0.43" }] },
+      "expected": { "stop_distance": "0.0023", "planned_r": null, "realized_r": "2.00" }
+    },
+    {
+      "name": "Stop equal to entry: no R at all",
+      "input": { "direction": "long", "entry": "1.08450", "stop_initial": "1.08450", "target": "1.08866", "exits": [{ "price": "1.08700", "size": "1.00" }] },
+      "expected": { "stop_distance": "0", "planned_r": null, "realized_r": null }
+    }
+  ]
+}

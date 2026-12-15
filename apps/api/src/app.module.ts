@@ -1,3 +1,4 @@
+import { BullModule } from "@nestjs/bullmq";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { AuthModule } from "@thallesp/nestjs-better-auth";
 import type { Redis } from "ioredis";
@@ -9,7 +10,9 @@ import { EmailLinkService } from "./auth/email-link/email-link.service.js";
 import { ENV, type Env } from "./config/env.js";
 import { CoreModule } from "./core.module.js";
 import { DATABASE, type Database } from "./db/client.js";
+import { FxModule } from "./fx/fx.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { InstrumentsController } from "./instruments/instruments.controller.js";
 import { MeController } from "./me/me.controller.js";
 import { REDIS } from "./redis/redis.js";
 import { AssetLinksController } from "./well-known/assetlinks.controller.js";
@@ -21,6 +24,9 @@ export class AppModule {
       module: AppModule,
       imports: [
         CoreModule.forRoot(env, overrides),
+        // Background jobs (PLAN.md §7) run in this process, on their own Redis connections.
+        BullModule.forRoot({ connection: { url: env.REDIS_URL }, prefix: "jb" }),
+        FxModule,
         // Better Auth on /api/auth/*, served through Fastify middleware by the Nest integration, with
         // its session guard registered globally: every route needs a session unless marked
         // @AllowAnonymous().
@@ -34,7 +40,14 @@ export class AppModule {
           }),
         }),
       ],
-      controllers: [HealthController, MeController, EmailLinkController, EmailLinkPagesController, AssetLinksController],
+      controllers: [
+        HealthController,
+        MeController,
+        InstrumentsController,
+        EmailLinkController,
+        EmailLinkPagesController,
+        AssetLinksController,
+      ],
       providers: [EmailLinkService],
     };
   }

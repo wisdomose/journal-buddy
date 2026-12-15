@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EmailCodeLedger } from "../src/auth/email/code-ledger.js";
-import { freshIp, getJson, postJson, startHarness, TEST_CERT_SHA256, type Harness } from "./harness.js";
+import { freshIp, getJson, postJson, signUpAndSignIn, startHarness, TEST_CERT_SHA256, TEST_PASSWORD, type Harness } from "./harness.js";
 
 let h: Harness;
 beforeAll(async () => {
@@ -10,18 +10,8 @@ afterAll(async () => {
   await h?.close();
 });
 
-const password = "correct horse battery";
-
-async function signUpAndVerify(email: string, ip = freshIp()) {
-  const signUp = await postJson(h, "/api/auth/sign-up/email", { email, password, name: "Alex" }, { "cf-connecting-ip": ip });
-  expect(signUp.res.status).toBe(200);
-  const { code } = h.mailer.latestTo(email);
-  const verify = await postJson(h, "/api/auth/email-otp/verify-email", { email, otp: code }, { "cf-connecting-ip": ip });
-  expect(verify.res.status).toBe(200);
-  const token = verify.res.headers.get("set-auth-token");
-  expect(token).toBeTruthy();
-  return token!;
-}
+const password = TEST_PASSWORD;
+const signUpAndVerify = (email: string, ip = freshIp()) => signUpAndSignIn(h, email, ip);
 
 describe("health and well-known", () => {
   it("reports Postgres and Redis healthy", async () => {
