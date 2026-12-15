@@ -46,6 +46,8 @@ All data in the designs is placeholder.
 - **Log trade has two levels.**
   - First level: pair, direction, entry, stop, target, setup, and a single risk line ("Risking 0.5% ($192) → 1.20 lots · 2.6R").
   - Everything else sits in collapsed rows: rules checklist, screenshots & notes, state of mind, fees/time/session.
+- **Playbook variants.** A setup can have variants (A · Base, B, C…), each changing a rule or two. Log trade picks setup and variant together. Playbook shows a per-variant results table, and testing variants show a sample-size goal ("6 of 20 trades").
+- **Compare.** Compare 2–4 setups or variants side by side: an equity-in-R line per item by trade number, a metrics table with the best value marked, plain findings, and the rules that differ. Frames: `Journal — Compare`, `Dialog — New variant`, `Popover — Setup & variant`.
 - **Multiple screenshots per trade.** Each has a timeframe tag (H4, M15, M1 exit…) and can be reordered and removed. Paste, drop and pick-several all work.
 - **No AI-flavoured or generic visuals.** Follow the design file.
 
@@ -178,8 +180,11 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
 | `instruments` | symbol, asset_class (`fx`/`metal`/`index`/`crypto`), base_ccy, quote_ccy, pip_size, contract_size, size_step, price_precision (user-scoped overrides allowed) |
 | `fx_rates` | date, base, quote, rate (global, written by the daily job) |
 | `setups` | name, description, sessions[], instruments[], archived |
-| `setup_rules` | setup_id, kind (`entry`/`skip`), text, position |
-| `trades` | account_id, instrument_id, setup_id, direction, entry_price, stop_price, target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_pct, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
+| `setup_rules` | setup_id, kind (`entry`/`skip`), text, position (the Base variant's rules) |
+| `setup_variants` | setup_id, key (`A`, `B`, `C`…), name, parent_variant_id, status (`main`/`testing`/`retired`), decide_after_trades (default 20). Every setup has exactly one `main` variant, created with the setup as "A · Base" |
+| `variant_rule_changes` | variant_id, setup_rule_id (null for an added rule), action (`replace`/`add`/`remove`), text, position. A variant's effective rules = Base rules with these changes applied |
+| `comparisons` | name, items jsonb (2–4 of `{setup_id, variant_id or null for all variants}`), period (saved Compare views) |
+| `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price, target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_pct, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
 | `trade_exits` | trade_id, price, size, at (partial exits) |
 | `trade_rule_checks` | trade_id, setup_rule_id, followed bool (snapshot of rule text) |
 | `tags` | kind (`mood`/`mistake`), name, position |
@@ -212,6 +217,8 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
 - `POST /trades/{id}/screenshots/{sid}/confirm`, `PATCH` (timeframe label and position), `DELETE`
   - Screenshot reads return short-lived presigned GET URLs.
 - `GET/POST/PATCH/DELETE /setups`, plus `/setups/{id}/rules` (with reorder)
+- **Variants:** `GET/POST /setups/{id}/variants`, `PATCH/DELETE /variants/{id}` (rename, rule changes, status), `POST /variants/{id}/promote` (makes it `main`, the old main becomes `testing`). The rules checklist for a trade is the effective rule list of its variant
+- **Compare:** `GET /compare?items=setup:<id>|variant:<id>,…&from=&to=` (2–4 items). Returns, per item: trades, win rate, average R, net R, profit factor, worst dip (max drawdown in R), rules followed %, best session, and the cumulative-R series by trade number. For two variants of one setup it also returns the rule differences. It also returns plain-language findings from fixed rules (e.g. "higher average R", "smaller worst dip", "only N of the decide-after trades"), not from an AI model. `GET/POST/DELETE /comparisons` for saved views
 - `GET/POST/PATCH/DELETE /tags`, `/folders`
 - `GET/PUT /reviews/{date}`
 - **Analytics:**
@@ -311,7 +318,7 @@ Each milestone ends with something the owner can try.
 | M1 | `journal-core` with tests; schema + migrations; instruments seed; FX job | Core tests cover every formula in §5, including JPY pairs, XAUUSD, shorts, partial exits |
 | M2 | Trades API (PUT idempotent, filters), setups/rules, tags, risk settings, screenshots via R2 | OpenAPI emitted; TS + Kotlin clients generate |
 | M3 | Web: dashboard, trade log, Log trade (two levels, multi-screenshot), trade detail, settings | Owner can log and review trades on desktop and phone browser |
-| M4 | Web: analytics, calendar, daily review, playbook + edit setup, folders, search, reports (CSV + print PDF), CSV import | All desktop and mobile-web frames implemented |
+| M4 | Web: analytics, calendar, daily review, playbook + edit setup + variants, compare, folders, search, reports (CSV + print PDF), CSV import | All desktop and mobile-web frames implemented |
 | M5 | Android: auth, offline queue, all `Mobile — *` screens | Log a trade in airplane mode; it syncs when back online with server-final numbers |
 | M6 | Deploy to VPS, backups, CI complete | Live at journal.wisdomose.com |
 | Later | Broker sync (Bybit, Binance, cTrader, MT4/MT5), iOS | — |
