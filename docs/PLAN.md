@@ -16,8 +16,7 @@ product. It shares nothing with any other product.
 | API | TypeScript: NestJS on the Fastify adapter | The only owner of journal data and the final authority on all calculations |
 
 **Not in v1:** a website (desktop or mobile web) and iOS. The desktop and mobile-web frames stay in the design
-file for later and are not built now. The only web page in v1 is the account-deletion request page that
-Google Play requires (§4).
+file for later and are not built now.
 
 The designs are in `design/trading-journal.pen`, which opens in Lemon. The canvas is split into labelled
 sections. Prototype links connect the screens, menus and sheets (preview with Ctrl+Enter).
@@ -134,9 +133,7 @@ to slow requests down.
   - "Forgot password · Sent" never reveals whether the email has an account.
 - **Digital Asset Links:** the API serves `https://journal.wisdomose.com/.well-known/assetlinks.json`. It is needed by both App Links and passkeys.
 - **Passkeys:** `rpID = journal.wisdomose.com`, `rpName = Journal Buddy`. After the first sign-in the app offers `Mobile — Add passkey`. `Account & security` lists passkeys (device, date added, remove) and can add one.
-- **Account deletion:**
-  - In the app: `Mobile — Delete account · Confirm` (type DELETE). Deletes the user, their trades, screenshots (including the R2 objects), setups and reviews.
-  - On the web: Google Play requires a web page where users can request deletion without the app (https://support.google.com/googleplay/android-developer/answer/13327111). The API serves `https://journal.wisdomose.com/delete-account`. It names Journal Buddy, explains what is deleted and how fast, and takes a request: the user enters their email, gets a code, and confirms. The link also goes in the Play Console Data safety form.
+- **Account deletion:** in the app only, `Mobile — Delete account · Confirm` (type DELETE). Deletes the user, their trades, screenshots (including the R2 objects), setups and reviews. There is no web deletion page: the owner is the only user and the app is not on Google Play. If it is ever published there, Play requires a web page for deletion requests too (https://support.google.com/googleplay/android-developer/answer/13327111).
 - **Passkey spike (do this first in M0).** Prove that the native Android app can register and sign in with passkeys against Better Auth's passkey plugin.
   - Use Android Credential Manager with the Digital Asset Links file above.
   - Better Auth's docs only cover Expo, not native Android. Two things need confirming:
@@ -217,7 +214,6 @@ All ids are UUIDv7 (`uuid` package on the API; the app generates its own for any
 | `reports` | name, period_start, period_end, account_ids, include jsonb, snapshot jsonb, auto bool |
 | `sync_runs` | account_id, started_at, finished_at, status, imported, skipped, error (for CSV import now, brokers later) |
 | `import_jobs` | file object key, mapping jsonb, status, counts |
-| `deletion_requests` | email, requested_at, confirmed_at, completed_at (from the web deletion page) |
 
 Session hours are not stored: they are built into the calculation module (§5).
 
@@ -256,7 +252,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 - **CSV import:** `POST /imports` (upload URL plus column mapping), `GET /imports/{id}`
 - **Health:** `GET /healthz`
 
-**Outside `/api/v1`:** `/api/auth/*` (Better Auth), `/.well-known/assetlinks.json`, `/auth/verify` and `/auth/reset` (browser fallback pages for email links), `/delete-account` (the Play deletion page).
+**Outside `/api/v1`:** `/api/auth/*` (Better Auth), `/.well-known/assetlinks.json`, `/auth/verify` and `/auth/reset` (browser fallback pages for email links).
 
 **Background jobs (BullMQ on Redis)**
 
@@ -264,7 +260,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 - Monthly auto-report on the 1st
 - Remove screenshot objects still `pending` after 24 hours
 - CSV import processing
-- Account deletion (from the app or a confirmed web request): remove rows and R2 objects
+- Account deletion (from the app): remove rows and R2 objects
 - Later: broker sync
 
 ## 8. Android app
@@ -337,7 +333,7 @@ Each milestone ends with something the owner can try.
 | M2 | Trades API (PUT idempotent, filters), accounts + transactions, setups/rules/variants with risk limits, tags, settings, screenshots via R2, OpenAPI + Kotlin client | Kotlin client generates; drift check passes |
 | M3 | Android: all sign-in and account flows (codes, links, passkeys, delete account), Dashboard, Trades, Log trade, Trade detail, Accounts, Settings, **offline queue** | Log a trade in airplane mode; it syncs when back online with server-final numbers |
 | M4 | Android: Calendar, Daily review, Analytics, Playbook + setup + variants, Compare, folders, Search, Reports (CSV + PDF), CSV import | Every `Mobile — …` and `Sheet — …` frame implemented |
-| M5 | Production on Coolify, backups, web deletion page, Play Console data-safety, CI complete | Live at journal.wisdomose.com |
+| M5 | Production on Coolify, backups, CI complete | Live at journal.wisdomose.com |
 | Later | Website (the `Journal — …` and `Web mobile — …` frames), broker sync (Bybit, Binance, cTrader, MT4/MT5), iOS | — |
 
 ## 14. Open questions and known risks
@@ -361,6 +357,5 @@ The current designs predate some decisions. Until these land, this plan wins:
 1. **Edit limit sheet:** risk per trade can be a percentage **or** a fixed amount.
 2. **Session times sheet:** read-only. Shows today's built-in session hours converted to the user's zone, with a note that they follow each market's own clock changes. No editing, no "Add a session".
 3. **Accounts:** a way to record deposits and withdrawals, see an account's history of them, and edit the starting balance. Equity shown per account.
-4. **Account deletion web page** (`/delete-account`): a plain page with the wordmark, what gets deleted, an email field, code confirmation and a done state.
-5. **Email-link browser fallback page:** "Open this on your phone with Journal Buddy installed", plus the code to type in.
-6. **Placeholder data:** the selected time zone should read Africa/Lagos.
+4. **Email-link browser fallback page:** "Open this on your phone with Journal Buddy installed", plus the code to type in.
+5. **Placeholder data:** the selected time zone should read Africa/Lagos.
