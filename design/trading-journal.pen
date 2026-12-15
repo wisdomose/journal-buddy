@@ -47842,7 +47842,7 @@
                                   "type": "text",
                                   "id": "v502R",
                                   "name": "M",
-                                  "content": "0.5% ($192) → 1.20 lots",
+                                  "content": "$150 (0.39%) → 0.93 lots",
                                   "fontFamily": "$ui",
                                   "fontSize": 15,
                                   "fill": "$text",
@@ -47852,7 +47852,7 @@
                                   "type": "text",
                                   "id": "Ap2PP",
                                   "name": "S",
-                                  "content": "2.6R planned · within limits",
+                                  "content": "2.6R planned · B's fixed $150 · within limits",
                                   "fontFamily": "$ui",
                                   "fontSize": 12,
                                   "fill": "$dim"
@@ -67610,7 +67610,7 @@
                       "type": "text",
                       "id": "Xspey",
                       "name": "Meta",
-                      "content": "This setup only",
+                      "content": "For this setup · variants can override",
                       "fontFamily": "$ui",
                       "fontSize": 12,
                       "fill": "$dim"
@@ -85901,9 +85901,7 @@
                 0
               ],
               "cornerRadius": 8,
-              "fill": "$app",
-              "stroke": "$border",
-              "strokeWidth": 1,
+              "strokeWidth": 0,
               "children": [
                 {
                   "type": "text",
@@ -85912,8 +85910,8 @@
                   "content": "Risk %",
                   "fontFamily": "$ui",
                   "fontSize": 13,
-                  "fill": "$text",
-                  "fontWeight": "500"
+                  "fill": "$sub",
+                  "fontWeight": "400"
                 }
               ]
             },
@@ -85929,6 +85927,9 @@
                 0
               ],
               "cornerRadius": 8,
+              "fill": "$app",
+              "stroke": "$border",
+              "strokeWidth": 1,
               "children": [
                 {
                   "type": "text",
@@ -85937,8 +85938,8 @@
                   "content": "Risk $",
                   "fontFamily": "$ui",
                   "fontSize": 13,
-                  "fill": "$sub",
-                  "fontWeight": "400"
+                  "fill": "$text",
+                  "fontWeight": "500"
                 }
               ]
             },
@@ -85988,7 +85989,7 @@
               "type": "text",
               "id": "4GUl6",
               "name": "V",
-              "content": "0.5",
+              "content": "150",
               "fontFamily": "$ui",
               "fontSize": 22,
               "fill": "$text",
@@ -86000,7 +86001,7 @@
               "type": "text",
               "id": "hMKZv",
               "name": "U",
-              "content": "% of $38,410",
+              "content": "USD · 0.39% of $38,410",
               "fontFamily": "$ui",
               "fontSize": 13,
               "fill": "$sub"
@@ -86035,7 +86036,7 @@
                   "type": "text",
                   "id": "qvQWL",
                   "name": "L",
-                  "content": "0.25%",
+                  "content": "$100",
                   "fontFamily": "$ui",
                   "fontSize": 13,
                   "fill": "$text",
@@ -86072,7 +86073,7 @@
                   "type": "text",
                   "id": "Se2Js",
                   "name": "L",
-                  "content": "0.5%",
+                  "content": "$150",
                   "fontFamily": "$ui",
                   "fontSize": 13,
                   "fill": "$onBlack",
@@ -86100,7 +86101,7 @@
                   "type": "text",
                   "id": "WSYei",
                   "name": "L",
-                  "content": "1%",
+                  "content": "$200",
                   "fontFamily": "$ui",
                   "fontSize": 13,
                   "fill": "$text",
@@ -86125,7 +86126,7 @@
               "type": "text",
               "id": "tpqwU",
               "name": "Main",
-              "content": "$192 at risk → 1.20 lots",
+              "content": "$150 at risk → 0.93 lots",
               "fontFamily": "$ui",
               "fontSize": 15,
               "fill": "$text",
@@ -86135,7 +86136,7 @@
               "type": "text",
               "id": "MM14z",
               "name": "Sub",
-              "content": "London breakout allows up to 0.5% per trade",
+              "content": "B · Tight stop allows up to $150 per trade",
               "fontFamily": "$ui",
               "fontSize": 12,
               "fill": "$sub"
@@ -86167,7 +86168,7 @@
               "type": "text",
               "id": "9pNJ4",
               "name": "L",
-              "content": "Use 1.20 lots",
+              "content": "Use 0.93 lots",
               "fontFamily": "$ui",
               "fontSize": 15,
               "fill": "$onBlack",
@@ -115209,7 +115210,7 @@
                       "type": "text",
                       "id": "t2R7z",
                       "name": "T",
-                      "content": "Or type this code in the app, on the Reset your password screen:",
+                      "content": "Or type this code in the app's Check your email screen:",
                       "fontFamily": "$ui",
                       "fontSize": 14,
                       "fill": "$text",
