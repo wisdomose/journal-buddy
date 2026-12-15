@@ -17,72 +17,18 @@
             }
           },
           "503": {
-            "description": "Postgres or Redis is unreachable"
+            "description": "Postgres or Redis is unreachable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
           }
         },
         "tags": [
           "health"
-        ]
-      }
-    },
-    "/api/v1/me": {
-      "get": {
-        "operationId": "MeController_me",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MeDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No session, or it has ended"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/instruments": {
-      "get": {
-        "operationId": "InstrumentsController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InstrumentDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No session, or it has ended"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "instruments"
         ]
       }
     },
@@ -154,10 +100,24 @@
             }
           },
           "400": {
-            "description": "A date isn't YYYY-MM-DD, `from` is after `to`, or the range is over 31 days"
+            "description": "A date isn't YYYY-MM-DD, `from` is after `to`, or the range is over 31 days",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
           },
           "401": {
-            "description": "No session, or it has ended"
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -167,6 +127,3681 @@
         ],
         "tags": [
           "fx-rates"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "MeController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      },
+      "delete": {
+        "operationId": "MeController_delete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteMeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "wrong_password, or session_not_fresh: sign in again or send the password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "operationId": "SettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "SettingsController_put",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/accounts": {
+      "get": {
+        "operationId": "AccountsController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "operationId": "AccountsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}": {
+      "get": {
+        "operationId": "AccountsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ]
+      },
+      "patch": {
+        "operationId": "AccountsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/transactions": {
+      "get": {
+        "operationId": "AccountsController_transactions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "operationId": "AccountsController_addTransaction",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransactionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/transactions/{transactionId}": {
+      "delete": {
+        "operationId": "AccountsController_removeTransaction",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "transactionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v1/instruments": {
+      "get": {
+        "operationId": "InstrumentsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "instruments"
+        ]
+      },
+      "post": {
+        "operationId": "InstrumentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInstrumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "instrument_exists: the user already has this symbol",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "instruments"
+        ]
+      }
+    },
+    "/api/v1/instruments/{id}": {
+      "patch": {
+        "operationId": "InstrumentsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInstrumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "instruments"
+        ]
+      }
+    },
+    "/api/v1/setups": {
+      "get": {
+        "operationId": "SetupsController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "description": "Include archived setups",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      },
+      "post": {
+        "operationId": "SetupsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSetupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/setups/{id}": {
+      "get": {
+        "operationId": "SetupsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      },
+      "patch": {
+        "operationId": "SetupsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSetupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      },
+      "delete": {
+        "operationId": "SetupsController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteOutcomeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/setups/{id}/rules": {
+      "get": {
+        "operationId": "SetupsController_rules",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "By position",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      },
+      "post": {
+        "operationId": "SetupsController_addRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/setups/{id}/rules/{ruleId}": {
+      "patch": {
+        "operationId": "SetupsController_updateRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      },
+      "delete": {
+        "operationId": "SetupsController_deleteRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteOutcomeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/setups/{id}/rules/reorder": {
+      "post": {
+        "operationId": "SetupsController_reorderRules",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "rule_ids_mismatch: the list isn't exactly the setup's rules",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/setups/{setupId}/variants": {
+      "get": {
+        "operationId": "SetupVariantsController_list",
+        "parameters": [
+          {
+            "name": "setupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "By key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VariantDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      },
+      "post": {
+        "operationId": "SetupVariantsController_create",
+        "parameters": [
+          {
+            "name": "setupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVariantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/variants/{id}": {
+      "patch": {
+        "operationId": "VariantsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVariantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      },
+      "delete": {
+        "operationId": "VariantsController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteOutcomeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "main_variant: promote another first",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/variants/{id}/promote": {
+      "post": {
+        "operationId": "VariantsController_promote",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "playbook"
+        ]
+      }
+    },
+    "/api/v1/tags": {
+      "get": {
+        "operationId": "TagsController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mood",
+                "mistake"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tags"
+        ]
+      },
+      "post": {
+        "operationId": "TagsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTagDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "tag_exists",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v1/tags/{id}": {
+      "patch": {
+        "operationId": "TagsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTagDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tags"
+        ]
+      },
+      "delete": {
+        "operationId": "TagsController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v1/tags/reorder": {
+      "post": {
+        "operationId": "TagsController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderTagsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v1/folders": {
+      "get": {
+        "operationId": "FoldersController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "folders"
+        ]
+      },
+      "post": {
+        "operationId": "FoldersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "folders"
+        ]
+      }
+    },
+    "/api/v1/folders/{id}": {
+      "get": {
+        "operationId": "FoldersController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "folders"
+        ]
+      },
+      "patch": {
+        "operationId": "FoldersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "folders"
+        ]
+      },
+      "delete": {
+        "operationId": "FoldersController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed; its trades are untouched"
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "folders"
+        ]
+      }
+    },
+    "/api/v1/folders/reorder": {
+      "post": {
+        "operationId": "FoldersController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderFoldersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FolderDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "folders"
+        ]
+      }
+    },
+    "/api/v1/trades/{id}": {
+      "put": {
+        "operationId": "TradesController_put",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutTradeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated, or a replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The id belongs to someone else's trade",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeConflictDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "fx_rate_unavailable: no exchange rate for the trade date yet; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "trades"
+        ]
+      },
+      "get": {
+        "operationId": "TradesController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "trades"
+        ]
+      },
+      "delete": {
+        "operationId": "TradesController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "trades"
+        ]
+      }
+    },
+    "/api/v1/trades": {
+      "get": {
+        "operationId": "TradesController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "instrumentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "session",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asia",
+                  "london",
+                  "new_york",
+                  "overlap"
+                ]
+              }
+            }
+          },
+          {
+            "name": "setupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "variantId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "tagId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "result",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "win",
+                "loss",
+                "breakeven",
+                "open"
+              ]
+            }
+          },
+          {
+            "name": "ruleBroken",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "description": "Also apply this folder's saved filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Full-text search over notes (English)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "folderId is not one of the user's folders",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "trades"
+        ]
+      }
+    },
+    "/api/v1/trades/{tradeId}/screenshots/upload-url": {
+      "post": {
+        "operationId": "ScreenshotsController_uploadUrl",
+        "parameters": [
+          {
+            "name": "tradeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreenshotUploadRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotUploadDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "screenshot_ready: already uploaded and confirmed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "screenshots"
+        ]
+      }
+    },
+    "/api/v1/trades/{tradeId}/screenshots/{id}/confirm": {
+      "post": {
+        "operationId": "ScreenshotsController_confirm",
+        "parameters": [
+          {
+            "name": "tradeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "upload_missing, upload_size_mismatch or not_an_image",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "screenshots"
+        ]
+      }
+    },
+    "/api/v1/trades/{tradeId}/screenshots/{id}": {
+      "patch": {
+        "operationId": "ScreenshotsController_update",
+        "parameters": [
+          {
+            "name": "tradeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScreenshotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "screenshots"
+        ]
+      },
+      "delete": {
+        "operationId": "ScreenshotsController_delete",
+        "parameters": [
+          {
+            "name": "tradeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "screenshots"
+        ]
+      }
+    },
+    "/api/v1/reviews/{date}": {
+      "get": {
+        "operationId": "ReviewsController_get",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "description": "A trading day, YYYY-MM-DD",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReviewDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reviews"
+        ]
+      },
+      "put": {
+        "operationId": "ReviewsController_put",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version last read; a different server version answers 409 with the server's copy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDailyReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReviewDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReviewDto"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version, as `\"3\"`; send it back as If-Match",
+                "schema": {
+                  "type": "string",
+                  "example": "\"3\""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "If-Match differs from the server's version; `current` is the server's copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReviewConflictDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/sync": {
+      "get": {
+        "description": "For the app's offline copy (PLAN.md §9). Leave `since` out for a first sync. Each changed thing is sent whole and current; deleted things are listed in `deleted`. Keep calling with the returned cursor while `hasMore` is true, then store the cursor for next time.",
+        "operationId": "SyncController_changes",
+        "parameters": [
+          {
+            "name": "since",
+            "required": false,
+            "in": "query",
+            "description": "The cursor the last sync returned; left out, everything is sent (a first sync)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Changed rows read per page (a trade's exits, checks and so on count one each)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 500,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_cursor: the cursor was not one this endpoint returned",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Everything changed or deleted since a cursor",
+        "tags": [
+          "sync"
         ]
       }
     }
@@ -219,107 +3854,6 @@
           "status",
           "database",
           "redis"
-        ]
-      },
-      "MeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "email": {
-            "type": "string",
-            "format": "email"
-          },
-          "name": {
-            "type": "string"
-          },
-          "emailVerified": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "name",
-          "emailVerified"
-        ]
-      },
-      "InstrumentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "symbol": {
-            "type": "string",
-            "example": "EURUSD"
-          },
-          "assetClass": {
-            "type": "string",
-            "enum": [
-              "fx",
-              "metal",
-              "index",
-              "crypto"
-            ]
-          },
-          "baseCcy": {
-            "type": "string",
-            "nullable": true,
-            "example": "EUR",
-            "description": "null for indices"
-          },
-          "quoteCcy": {
-            "type": "string",
-            "example": "USD"
-          },
-          "pipSize": {
-            "type": "string",
-            "example": "0.0001",
-            "description": "Decimal string"
-          },
-          "contractSize": {
-            "type": "string",
-            "example": "100000",
-            "description": "Decimal string"
-          },
-          "sizeStep": {
-            "type": "string",
-            "example": "0.01",
-            "description": "Decimal string; sizes round down to it"
-          },
-          "pricePrecision": {
-            "type": "number",
-            "example": 5
-          },
-          "needsBrokerCheck": {
-            "type": "boolean",
-            "description": "Seed values not yet checked against the broker"
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "global",
-              "user"
-            ],
-            "description": "user: the user's own row, shadowing any global row with that symbol"
-          }
-        },
-        "required": [
-          "id",
-          "symbol",
-          "assetClass",
-          "baseCcy",
-          "quoteCcy",
-          "pipSize",
-          "contractSize",
-          "sizeStep",
-          "pricePrecision",
-          "needsBrokerCheck",
-          "scope"
         ]
       },
       "CheckEmailLinkDto": {
@@ -423,6 +3957,3334 @@
           "from",
           "to",
           "rates"
+        ]
+      },
+      "ProblemDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ]
+      },
+      "MeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "name": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "emailVerified"
+        ]
+      },
+      "DeleteMeDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The account password. Not needed when the session is less than a day old"
+          }
+        }
+      },
+      "DeletionDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "deleting"
+            ],
+            "description": "Signed out everywhere; the data goes in the background"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "SessionTimesDto": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "enum": [
+              "asia",
+              "london",
+              "new_york",
+              "overlap"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "example": "09:00",
+            "description": "Start today, on the user's clock"
+          },
+          "end": {
+            "type": "string",
+            "example": "18:00",
+            "description": "End today (excluded), on the user's clock"
+          }
+        },
+        "required": [
+          "session",
+          "start",
+          "end"
+        ]
+      },
+      "SettingsDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "example": "Africa/Lagos",
+            "description": "IANA time zone; the trading day starts at midnight here"
+          },
+          "displayUnit": {
+            "type": "string",
+            "enum": [
+              "r",
+              "money",
+              "pips"
+            ]
+          },
+          "baseCurrency": {
+            "type": "string",
+            "example": "USD"
+          },
+          "version": {
+            "type": "number"
+          },
+          "sessionTimes": {
+            "description": "Today's built-in session hours in the user's zone (read-only)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionTimesDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "displayUnit",
+          "baseCurrency",
+          "version",
+          "sessionTimes"
+        ]
+      },
+      "PutSettingsDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "example": "Africa/Lagos"
+          },
+          "displayUnit": {
+            "type": "string",
+            "enum": [
+              "r",
+              "money",
+              "pips"
+            ]
+          },
+          "baseCurrency": {
+            "type": "string",
+            "example": "USD"
+          }
+        },
+        "required": [
+          "timezone",
+          "displayUnit",
+          "baseCurrency"
+        ]
+      },
+      "SettingsConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SettingsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "AccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "IC Markets · Raw"
+          },
+          "broker": {
+            "type": "string",
+            "nullable": true,
+            "example": "IC Markets"
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true,
+            "example": "MT5"
+          },
+          "accountCurrency": {
+            "type": "string",
+            "example": "USD"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "csv",
+              "bybit",
+              "binance",
+              "ctrader",
+              "mt4",
+              "mt5"
+            ]
+          },
+          "startingBalance": {
+            "type": "string",
+            "example": "35000.00"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "equity": {
+            "type": "string",
+            "example": "38410.00",
+            "description": "Starting balance + closed trades' net P&L + deposits − withdrawals"
+          },
+          "closedNet": {
+            "type": "string",
+            "example": "4410.00",
+            "description": "Net P&L of closed trades"
+          },
+          "deposits": {
+            "type": "string",
+            "example": "1000.00"
+          },
+          "withdrawals": {
+            "type": "string",
+            "example": "2000.00"
+          },
+          "closedTrades": {
+            "type": "number"
+          },
+          "openTrades": {
+            "type": "number"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "broker",
+          "platform",
+          "accountCurrency",
+          "source",
+          "startingBalance",
+          "archived",
+          "equity",
+          "closedNet",
+          "deposits",
+          "withdrawals",
+          "closedTrades",
+          "openTrades",
+          "version",
+          "createdAt"
+        ]
+      },
+      "AccountPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "CreateAccountDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "IC Markets · Raw"
+          },
+          "broker": {
+            "type": "string",
+            "nullable": true
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true,
+            "example": "MT5"
+          },
+          "accountCurrency": {
+            "type": "string",
+            "example": "USD"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "csv"
+            ],
+            "default": "manual"
+          },
+          "startingBalance": {
+            "type": "string",
+            "example": "35000",
+            "default": "0"
+          }
+        },
+        "required": [
+          "name",
+          "accountCurrency"
+        ]
+      },
+      "UpdateAccountDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "broker": {
+            "type": "string",
+            "nullable": true
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountCurrency": {
+            "type": "string",
+            "description": "Only while the account has no trades"
+          },
+          "startingBalance": {
+            "type": "string",
+            "description": "Trades already logged keep their numbers"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "TransactionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deposit",
+              "withdrawal"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "example": "1000.00"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "kind",
+          "amount",
+          "at",
+          "note",
+          "version"
+        ]
+      },
+      "TransactionPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "CreateTransactionDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deposit",
+              "withdrawal"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "example": "1000.00",
+            "description": "Above 0, account currency"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "amount",
+          "at"
+        ]
+      },
+      "TransactionConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransactionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "InstrumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string",
+            "example": "EURUSD"
+          },
+          "assetClass": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "metal",
+              "index",
+              "crypto"
+            ]
+          },
+          "baseCcy": {
+            "type": "string",
+            "nullable": true,
+            "example": "EUR",
+            "description": "null for indices"
+          },
+          "quoteCcy": {
+            "type": "string",
+            "example": "USD"
+          },
+          "pipSize": {
+            "type": "string",
+            "example": "0.0001",
+            "description": "Decimal string"
+          },
+          "contractSize": {
+            "type": "string",
+            "example": "100000",
+            "description": "Decimal string"
+          },
+          "sizeStep": {
+            "type": "string",
+            "example": "0.01",
+            "description": "Decimal string; sizes round down to it"
+          },
+          "pricePrecision": {
+            "type": "number",
+            "example": 5
+          },
+          "needsBrokerCheck": {
+            "type": "boolean",
+            "description": "Seed values not yet checked against the broker"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "global",
+              "user"
+            ],
+            "description": "user: the user's own row, shadowing any global row with that symbol"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "symbol",
+          "assetClass",
+          "baseCcy",
+          "quoteCcy",
+          "pipSize",
+          "contractSize",
+          "sizeStep",
+          "pricePrecision",
+          "needsBrokerCheck",
+          "scope",
+          "version"
+        ]
+      },
+      "CreateInstrumentDto": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "example": "EURUSD"
+          },
+          "assetClass": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "metal",
+              "index",
+              "crypto"
+            ]
+          },
+          "baseCcy": {
+            "type": "string",
+            "nullable": true,
+            "description": "null for indices"
+          },
+          "quoteCcy": {
+            "type": "string",
+            "example": "USD"
+          },
+          "pipSize": {
+            "type": "string",
+            "example": "0.0001"
+          },
+          "contractSize": {
+            "type": "string",
+            "example": "100000"
+          },
+          "sizeStep": {
+            "type": "string",
+            "example": "0.01"
+          },
+          "pricePrecision": {
+            "type": "number",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "symbol",
+          "assetClass",
+          "quoteCcy",
+          "pipSize",
+          "contractSize",
+          "sizeStep",
+          "pricePrecision"
+        ]
+      },
+      "UpdateInstrumentDto": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "example": "EURUSD"
+          },
+          "assetClass": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "metal",
+              "index",
+              "crypto"
+            ]
+          },
+          "baseCcy": {
+            "type": "string",
+            "nullable": true,
+            "description": "null for indices"
+          },
+          "quoteCcy": {
+            "type": "string",
+            "example": "USD"
+          },
+          "pipSize": {
+            "type": "string",
+            "example": "0.0001"
+          },
+          "contractSize": {
+            "type": "string",
+            "example": "100000"
+          },
+          "sizeStep": {
+            "type": "string",
+            "example": "0.01"
+          },
+          "pricePrecision": {
+            "type": "number",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 10
+          }
+        }
+      },
+      "InstrumentConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstrumentDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "LimitsDto": {
+        "type": "object",
+        "properties": {
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ]
+          },
+          "riskValue": {
+            "type": "string",
+            "example": "0.5",
+            "description": "pct: percent of equity; amount: account currency"
+          },
+          "dailyLossStopR": {
+            "type": "string",
+            "nullable": true,
+            "example": "2",
+            "description": "Stop for the day at this many R lost"
+          },
+          "maxTradesPerDay": {
+            "type": "number",
+            "nullable": true
+          },
+          "cooloffMinutes": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "riskMode",
+          "riskValue",
+          "dailyLossStopR",
+          "maxTradesPerDay",
+          "cooloffMinutes"
+        ]
+      },
+      "RuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ],
+            "description": "entry: a rule to follow; skip: when to skip the trade"
+          },
+          "text": {
+            "type": "string",
+            "example": "Wait for a 15m close outside the range"
+          },
+          "position": {
+            "type": "number"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "position",
+          "version"
+        ]
+      },
+      "LimitOverridesDto": {
+        "type": "object",
+        "properties": {
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ],
+            "nullable": true,
+            "description": "null: the setup's"
+          },
+          "riskValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "dailyLossStopR": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxTradesPerDay": {
+            "type": "number",
+            "nullable": true
+          },
+          "cooloffMinutes": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "riskMode",
+          "riskValue",
+          "dailyLossStopR",
+          "maxTradesPerDay",
+          "cooloffMinutes"
+        ]
+      },
+      "RuleChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "setupRuleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The Base rule replaced or removed; null for an added rule"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "add",
+              "remove"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ],
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "position": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "setupRuleId",
+          "action",
+          "kind",
+          "text",
+          "position"
+        ]
+      },
+      "EffectiveRuleDto": {
+        "type": "object",
+        "properties": {
+          "setupRuleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set for a Base rule as it is"
+          },
+          "variantRuleChangeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set for a rule the variant added or replaced"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "setupRuleId",
+          "variantRuleChangeId",
+          "kind",
+          "text",
+          "position"
+        ]
+      },
+      "PlaybookStatsDto": {
+        "type": "object",
+        "properties": {
+          "trades": {
+            "type": "number",
+            "description": "Closed trades"
+          },
+          "openTrades": {
+            "type": "number"
+          },
+          "wins": {
+            "type": "number"
+          },
+          "losses": {
+            "type": "number"
+          },
+          "breakeven": {
+            "type": "number"
+          },
+          "winRate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Wins ÷ closed × 100, 1 decimal"
+          },
+          "avgR": {
+            "type": "string",
+            "nullable": true,
+            "description": "Average realized R, 2 decimals"
+          },
+          "netR": {
+            "type": "string",
+            "description": "Sum of realized R"
+          },
+          "rulesFollowedPct": {
+            "type": "string",
+            "nullable": true,
+            "description": "Closed trades breaking no rule ÷ closed × 100, 1 decimal"
+          }
+        },
+        "required": [
+          "trades",
+          "openTrades",
+          "wins",
+          "losses",
+          "breakeven",
+          "winRate",
+          "avgR",
+          "netR",
+          "rulesFollowedPct"
+        ]
+      },
+      "VariantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "setupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "example": "B"
+          },
+          "name": {
+            "type": "string",
+            "example": "Tight stop"
+          },
+          "parentVariantId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "main",
+              "testing",
+              "retired"
+            ]
+          },
+          "decideAfterTrades": {
+            "type": "number",
+            "description": "Sample-size goal while testing (\"6 of 20 trades\")"
+          },
+          "overrides": {
+            "description": "The variant's own limits; null fields use the setup's",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LimitOverridesDto"
+              }
+            ]
+          },
+          "limits": {
+            "description": "The limits its trades are held to",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LimitsDto"
+              }
+            ]
+          },
+          "ruleChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleChangeDto"
+            }
+          },
+          "effectiveRules": {
+            "description": "The rules checklist for its trades: Base rules with its changes applied",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EffectiveRuleDto"
+            }
+          },
+          "stats": {
+            "$ref": "#/components/schemas/PlaybookStatsDto"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "setupId",
+          "key",
+          "name",
+          "parentVariantId",
+          "status",
+          "decideAfterTrades",
+          "overrides",
+          "limits",
+          "ruleChanges",
+          "effectiveRules",
+          "stats",
+          "version"
+        ]
+      },
+      "SetupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "London breakout"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "asia",
+                "london",
+                "new_york",
+                "overlap"
+              ]
+            }
+          },
+          "instrumentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsDto"
+          },
+          "rules": {
+            "description": "The Base rules, by position",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleDto"
+            }
+          },
+          "variants": {
+            "description": "By key",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantDto"
+            }
+          },
+          "stats": {
+            "description": "Every variant together",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaybookStatsDto"
+              }
+            ]
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "sessions",
+          "instrumentIds",
+          "archived",
+          "limits",
+          "rules",
+          "variants",
+          "stats",
+          "version"
+        ]
+      },
+      "SetupPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "NewRuleDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ]
+      },
+      "CreateSetupDto": {
+        "type": "object",
+        "properties": {
+          "dailyLossStopR": {
+            "type": "string",
+            "nullable": true,
+            "example": "2"
+          },
+          "maxTradesPerDay": {
+            "type": "number",
+            "nullable": true
+          },
+          "cooloffMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "asia",
+                "london",
+                "new_york",
+                "overlap"
+              ]
+            }
+          },
+          "instrumentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ]
+          },
+          "riskValue": {
+            "type": "string",
+            "example": "0.5"
+          },
+          "rules": {
+            "description": "Base rules, in order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewRuleDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "riskMode",
+          "riskValue"
+        ]
+      },
+      "UpdateSetupDto": {
+        "type": "object",
+        "properties": {
+          "dailyLossStopR": {
+            "type": "string",
+            "nullable": true,
+            "example": "2"
+          },
+          "maxTradesPerDay": {
+            "type": "number",
+            "nullable": true
+          },
+          "cooloffMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "asia",
+                "london",
+                "new_york",
+                "overlap"
+              ]
+            }
+          },
+          "instrumentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ]
+          },
+          "riskValue": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetupConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SetupDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "DeleteOutcomeDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "deleted",
+              "archived"
+            ],
+            "description": "archived: trades refer to it, so it is kept out of sight instead"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "CreateRuleDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Where to insert (1 first); the rest move down. Default: last"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ]
+      },
+      "UpdateRuleDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "RuleConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RuleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "ReorderRulesDto": {
+        "type": "object",
+        "properties": {
+          "ruleIds": {
+            "description": "Every Base rule of the setup, in the new order",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "ruleIds"
+        ]
+      },
+      "RuleChangeInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An existing change of this variant to keep (and update); omit for a new one"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "add",
+              "remove"
+            ]
+          },
+          "setupRuleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "replace/remove: the Base rule. add: omitted"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ],
+            "nullable": true,
+            "description": "add: required. replace: optional (keeps the Base rule's)"
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "description": "add and replace: required"
+          },
+          "position": {
+            "type": "number",
+            "nullable": true,
+            "description": "add: required. replace: optional (keeps the Base rule's)"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "CreateVariantDto": {
+        "type": "object",
+        "properties": {
+          "dailyLossStopR": {
+            "type": "string",
+            "nullable": true,
+            "example": "2"
+          },
+          "maxTradesPerDay": {
+            "type": "number",
+            "nullable": true
+          },
+          "cooloffMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "decideAfterTrades": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ],
+            "nullable": true,
+            "description": "With riskValue; both null use the setup's"
+          },
+          "riskValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "ruleChanges": {
+            "description": "The variant's changes to the Base rules: the full set",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleChangeInput"
+            }
+          },
+          "name": {
+            "type": "string",
+            "example": "Tight stop"
+          },
+          "parentVariantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Copy this variant's changes and overrides (default: the main variant); fields sent here win"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateVariantDto": {
+        "type": "object",
+        "properties": {
+          "dailyLossStopR": {
+            "type": "string",
+            "nullable": true,
+            "example": "2"
+          },
+          "maxTradesPerDay": {
+            "type": "number",
+            "nullable": true
+          },
+          "cooloffMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "decideAfterTrades": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ],
+            "nullable": true,
+            "description": "With riskValue; both null use the setup's"
+          },
+          "riskValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "ruleChanges": {
+            "description": "The variant's changes to the Base rules: the full set",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleChangeInput"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "testing",
+              "retired"
+            ],
+            "description": "The main variant changes only through promote"
+          }
+        }
+      },
+      "VariantConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VariantDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "TagDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mood",
+              "mistake"
+            ],
+            "description": "mood: state of mind; mistake: what went wrong"
+          },
+          "name": {
+            "type": "string",
+            "example": "FOMO"
+          },
+          "position": {
+            "type": "number",
+            "description": "Order within its kind, 0 first"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "position",
+          "version"
+        ]
+      },
+      "TagPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "CreateTagDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mood",
+              "mistake"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ]
+      },
+      "UpdateTagDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TagConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TagDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "ReorderTagsDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mood",
+              "mistake"
+            ]
+          },
+          "tagIds": {
+            "description": "Every tag of that kind, in the new order",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "tagIds"
+        ]
+      },
+      "TradeFilterDto": {
+        "type": "object",
+        "properties": {
+          "accountIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "instrumentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "asia",
+                "london",
+                "new_york",
+                "overlap"
+              ]
+            }
+          },
+          "setupIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "variantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "tagIds": {
+            "description": "Trades carrying any of these tags",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "loss",
+              "breakeven",
+              "open"
+            ],
+            "description": "By realized R: win > 0, loss < 0, breakeven = 0; open: not closed yet"
+          },
+          "ruleBroken": {
+            "type": "boolean",
+            "description": "true: only trades breaking a rule; false: only trades breaking none"
+          },
+          "lastDays": {
+            "type": "number",
+            "description": "Opened in the last N trading days, today included (user's time zone)",
+            "minimum": 1,
+            "maximum": 3660
+          }
+        }
+      },
+      "FolderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "London session"
+          },
+          "filter": {
+            "description": "Which trades the folder shows (GET /trades?folderId=)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TradeFilterDto"
+              }
+            ]
+          },
+          "position": {
+            "type": "number"
+          },
+          "trades": {
+            "type": "number",
+            "description": "Trades it holds now"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "filter",
+          "position",
+          "trades",
+          "version"
+        ]
+      },
+      "FolderPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "CreateFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/TradeFilterDto"
+          }
+        },
+        "required": [
+          "name",
+          "filter"
+        ]
+      },
+      "UpdateFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/TradeFilterDto"
+          }
+        }
+      },
+      "FolderConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FolderDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "ReorderFoldersDto": {
+        "type": "object",
+        "properties": {
+          "folderIds": {
+            "description": "Every folder, in the new order",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "folderIds"
+        ]
+      },
+      "TradeExitInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated UUIDv7; the same exit keeps its id across PUTs"
+          },
+          "price": {
+            "type": "string",
+            "example": "1.0884"
+          },
+          "size": {
+            "type": "string",
+            "example": "1.2",
+            "description": "Part of the trade's size closed by this exit"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "price",
+          "size",
+          "at"
+        ]
+      },
+      "RuleCheckInput": {
+        "type": "object",
+        "properties": {
+          "setupRuleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A Base rule as it is. Exactly one of the two ids."
+          },
+          "variantRuleChangeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A rule the variant added or replaced"
+          },
+          "followed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "followed"
+        ]
+      },
+      "PutTradeDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "instrumentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "setupId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "null: no setup (no rules or limits checked)"
+          },
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Defaults to the setup's main variant"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "entryPrice": {
+            "type": "string",
+            "example": "1.0842"
+          },
+          "stopPrice": {
+            "type": "string",
+            "example": "1.0826",
+            "description": "The stop now. The first stop sent becomes stopPriceInitial, which R is measured against; later changes are stop moves"
+          },
+          "targetPrice": {
+            "type": "string",
+            "example": "1.0884",
+            "nullable": true
+          },
+          "size": {
+            "type": "string",
+            "example": "1.2",
+            "description": "Lots or units, on the instrument's size step"
+          },
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ],
+            "nullable": true,
+            "description": "What the size was worked out from. Required (with riskValue) when there is no setup"
+          },
+          "riskValue": {
+            "type": "string",
+            "example": "0.5",
+            "nullable": true,
+            "description": "pct: percent of equity (0.5 = 0.5%); amount: account currency"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exits": {
+            "description": "Every exit so far (the full set). The trade is closed once they add up to its size",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeExitInput"
+            }
+          },
+          "commission": {
+            "type": "string",
+            "example": "8.40",
+            "description": "A positive cost in the account currency. Default 0"
+          },
+          "swapFunding": {
+            "type": "string",
+            "example": "-1.25",
+            "description": "Signed: negative is paid. Default 0"
+          },
+          "leverage": {
+            "type": "string",
+            "example": "30",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "tagIds": {
+            "description": "Mood and mistake tags (the full set). Omitted: unchanged",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "ruleChecks": {
+            "description": "Checks against the trade's checklist (its variant's effective rules). Omitted: unchanged. A rule not listed is not followed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleCheckInput"
+            }
+          },
+          "clientUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the phone last changed the trade. Resending the same value is a replay and changes nothing"
+          }
+        },
+        "required": [
+          "accountId",
+          "instrumentId",
+          "direction",
+          "entryPrice",
+          "stopPrice",
+          "size",
+          "openedAt",
+          "exits",
+          "clientUpdatedAt"
+        ]
+      },
+      "TradeRuleCheckDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "setupRuleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "variantRuleChangeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The rule's wording when the trade was logged"
+          },
+          "followed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "setupRuleId",
+          "variantRuleChangeId",
+          "kind",
+          "text",
+          "followed"
+        ]
+      },
+      "TradeExitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "price": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "price",
+          "size",
+          "at"
+        ]
+      },
+      "TradeTagDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mood",
+              "mistake"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ]
+      },
+      "ScreenshotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived presigned GET URL; null until the upload is confirmed"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "image/png"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "timeframeLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "M15"
+          },
+          "position": {
+            "type": "number"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "tradeId",
+          "status",
+          "url",
+          "contentType",
+          "bytes",
+          "width",
+          "height",
+          "timeframeLabel",
+          "position",
+          "version"
+        ]
+      },
+      "TradeEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "stop_moved",
+              "partial",
+              "closed",
+              "note"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "opened: {entryPrice, stopPrice, size}. stop_moved: {from, to}. partial: {exitId, price, size}. closed: {exitPrice, realizedR}. note: {text}"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "data"
+        ]
+      },
+      "TradeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": "string",
+            "example": "IC Markets · Raw"
+          },
+          "accountCurrency": {
+            "type": "string",
+            "example": "USD"
+          },
+          "instrumentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string",
+            "example": "EURUSD"
+          },
+          "setupId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "setupName": {
+            "type": "string",
+            "nullable": true,
+            "example": "London breakout"
+          },
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "variantKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "B"
+          },
+          "variantName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Tight stop"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "entryPrice": {
+            "type": "string"
+          },
+          "stopPrice": {
+            "type": "string"
+          },
+          "stopPriceInitial": {
+            "type": "string",
+            "description": "The first stop; R is measured against it"
+          },
+          "targetPrice": {
+            "type": "string",
+            "nullable": true
+          },
+          "exitPrice": {
+            "type": "string",
+            "nullable": true,
+            "description": "Size-weighted average of the exits"
+          },
+          "size": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "tradingDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The trading day opened on, in the user's time zone"
+          },
+          "session": {
+            "type": "string",
+            "enum": [
+              "asia",
+              "london",
+              "new_york",
+              "overlap"
+            ],
+            "nullable": true
+          },
+          "commission": {
+            "type": "string"
+          },
+          "swapFunding": {
+            "type": "string"
+          },
+          "leverage": {
+            "type": "string",
+            "nullable": true
+          },
+          "fxRateUsed": {
+            "type": "string",
+            "nullable": true,
+            "description": "Quote → account currency, kept from when the trade was logged"
+          },
+          "riskMode": {
+            "type": "string",
+            "enum": [
+              "pct",
+              "amount"
+            ],
+            "nullable": true
+          },
+          "riskValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "riskAmount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Money at risk at the first stop, account currency"
+          },
+          "plannedR": {
+            "type": "string",
+            "nullable": true
+          },
+          "realizedR": {
+            "type": "string",
+            "nullable": true
+          },
+          "stopPips": {
+            "type": "string",
+            "nullable": true,
+            "description": "Distance entry to the stop now, in pips"
+          },
+          "targetPips": {
+            "type": "string",
+            "nullable": true
+          },
+          "resultPips": {
+            "type": "string",
+            "nullable": true,
+            "description": "Result in pips at the average exit"
+          },
+          "grossPnl": {
+            "type": "string",
+            "nullable": true
+          },
+          "netPnl": {
+            "type": "string",
+            "nullable": true
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "loss",
+              "breakeven"
+            ],
+            "nullable": true,
+            "description": "By realized R; null while open"
+          },
+          "ruleBreaks": {
+            "type": "array",
+            "description": "Empty when no rule is broken",
+            "items": {
+              "type": "string",
+              "enum": [
+                "unchecked_rule",
+                "risk_above_limit",
+                "after_daily_loss_stop",
+                "over_max_trades_per_day",
+                "in_cooloff"
+              ]
+            }
+          },
+          "ruleChecks": {
+            "description": "The trade's checklist: its variant's effective rules when logged",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeRuleCheckDto"
+            }
+          },
+          "exits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeExitDto"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeTagDto"
+            }
+          },
+          "screenshots": {
+            "description": "By position",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenshotDto"
+            }
+          },
+          "events": {
+            "description": "Oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeEventDto"
+            }
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when deleted"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "accountId",
+          "accountName",
+          "accountCurrency",
+          "instrumentId",
+          "symbol",
+          "setupId",
+          "setupName",
+          "variantId",
+          "variantKey",
+          "variantName",
+          "direction",
+          "status",
+          "entryPrice",
+          "stopPrice",
+          "stopPriceInitial",
+          "targetPrice",
+          "exitPrice",
+          "size",
+          "openedAt",
+          "closedAt",
+          "tradingDay",
+          "session",
+          "commission",
+          "swapFunding",
+          "leverage",
+          "fxRateUsed",
+          "riskMode",
+          "riskValue",
+          "riskAmount",
+          "plannedR",
+          "realizedR",
+          "stopPips",
+          "targetPips",
+          "resultPips",
+          "grossPnl",
+          "netPnl",
+          "result",
+          "ruleBreaks",
+          "ruleChecks",
+          "exits",
+          "tags",
+          "screenshots",
+          "events",
+          "notes",
+          "clientUpdatedAt",
+          "createdAt",
+          "updatedAt",
+          "deletedAt"
+        ]
+      },
+      "TradeConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TradeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "TradeSummaryDto": {
+        "type": "object",
+        "properties": {
+          "trades": {
+            "type": "number",
+            "description": "Trades matching, open and closed"
+          },
+          "closed": {
+            "type": "number"
+          },
+          "wins": {
+            "type": "number"
+          },
+          "losses": {
+            "type": "number"
+          },
+          "breakeven": {
+            "type": "number"
+          },
+          "winRate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Wins ÷ closed × 100, 1 decimal; null with none closed"
+          },
+          "avgR": {
+            "type": "string",
+            "nullable": true,
+            "description": "Average realized R of closed trades, 2 decimals"
+          },
+          "netR": {
+            "type": "string",
+            "description": "Sum of realized R"
+          },
+          "ruleBroken": {
+            "type": "number",
+            "description": "Trades breaking a rule"
+          }
+        },
+        "required": [
+          "trades",
+          "closed",
+          "wins",
+          "losses",
+          "breakeven",
+          "winRate",
+          "avgR",
+          "netR",
+          "ruleBroken"
+        ]
+      },
+      "TradePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          },
+          "summary": {
+            "description": "Over every trade the filters match, not just this page",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TradeSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "summary"
+        ]
+      },
+      "ScreenshotUploadRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated UUIDv7, kept for the screenshot's life"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "bytes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10485760,
+            "description": "Exact file size; the upload must match it"
+          },
+          "timeframeLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "M15"
+          }
+        },
+        "required": [
+          "id",
+          "contentType",
+          "bytes"
+        ]
+      },
+      "ScreenshotUploadDto": {
+        "type": "object",
+        "properties": {
+          "screenshot": {
+            "$ref": "#/components/schemas/ScreenshotDto"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "description": "PUT the file here with exactly the Content-Type and Content-Length given"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "screenshot",
+          "uploadUrl",
+          "expiresAt"
+        ]
+      },
+      "ScreenshotConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScreenshotDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "UpdateScreenshotDto": {
+        "type": "object",
+        "properties": {
+          "timeframeLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "H4"
+          },
+          "position": {
+            "type": "number",
+            "minimum": 0,
+            "description": "New place among the trade's screenshots, 0 first; the others shift"
+          }
+        }
+      },
+      "ReviewDayDto": {
+        "type": "object",
+        "properties": {
+          "trades": {
+            "type": "number",
+            "description": "Trades opened that trading day"
+          },
+          "closed": {
+            "type": "number"
+          },
+          "netR": {
+            "type": "string",
+            "description": "Sum of realized R of the closed ones"
+          },
+          "tradeIds": {
+            "description": "Opened that day, in order",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "trades",
+          "closed",
+          "netR",
+          "tradeIds"
+        ]
+      },
+      "DailyReviewDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "exists": {
+            "type": "boolean",
+            "description": "false: nothing written for this day yet (fields null, version 0)"
+          },
+          "version": {
+            "type": "number",
+            "description": "0 when nothing is saved yet"
+          },
+          "planBias": {
+            "type": "string",
+            "nullable": true
+          },
+          "planNews": {
+            "type": "string",
+            "nullable": true
+          },
+          "planLimits": {
+            "type": "string",
+            "nullable": true
+          },
+          "wentWell": {
+            "type": "string",
+            "nullable": true
+          },
+          "wentWrong": {
+            "type": "string",
+            "nullable": true
+          },
+          "doDifferently": {
+            "type": "string",
+            "nullable": true
+          },
+          "sleep": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 5
+          },
+          "focus": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 5
+          },
+          "patience": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 5
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set by \"Mark reviewed\""
+          },
+          "clientUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The clientUpdatedAt of the last write"
+          },
+          "day": {
+            "$ref": "#/components/schemas/ReviewDayDto"
+          }
+        },
+        "required": [
+          "date",
+          "exists",
+          "version",
+          "planBias",
+          "planNews",
+          "planLimits",
+          "wentWell",
+          "wentWrong",
+          "doDifferently",
+          "sleep",
+          "focus",
+          "patience",
+          "reviewedAt",
+          "clientUpdatedAt",
+          "day"
+        ]
+      },
+      "PutDailyReviewDto": {
+        "type": "object",
+        "properties": {
+          "planBias": {
+            "type": "string",
+            "nullable": true
+          },
+          "planNews": {
+            "type": "string",
+            "nullable": true
+          },
+          "planLimits": {
+            "type": "string",
+            "nullable": true
+          },
+          "wentWell": {
+            "type": "string",
+            "nullable": true
+          },
+          "wentWrong": {
+            "type": "string",
+            "nullable": true
+          },
+          "doDifferently": {
+            "type": "string",
+            "nullable": true
+          },
+          "sleep": {
+            "type": "number",
+            "nullable": true
+          },
+          "focus": {
+            "type": "number",
+            "nullable": true
+          },
+          "patience": {
+            "type": "number",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "clientUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the phone last changed the review. Resending the same value is a replay and changes nothing"
+          }
+        },
+        "required": [
+          "clientUpdatedAt"
+        ]
+      },
+      "DailyReviewConflictDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Conflict"
+          },
+          "status": {
+            "type": "number",
+            "example": 409
+          },
+          "code": {
+            "type": "string",
+            "example": "version_conflict",
+            "description": "Stable machine-readable error code"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, in a few words"
+          },
+          "current": {
+            "description": "The server's current copy",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DailyReviewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "current"
+        ]
+      },
+      "SyncDeletedDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "trade",
+              "account",
+              "transaction",
+              "setup",
+              "tag",
+              "folder",
+              "instrument",
+              "review"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "SyncDto": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Pass as `since` next time; opaque"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "true: more changes are waiting; ask again with `cursor` straight away"
+          },
+          "trades": {
+            "description": "Live trades, with exits, checklist, tags, screenshots (metadata and read URLs), events and rule breaks",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeDto"
+            }
+          },
+          "accounts": {
+            "description": "With their equity now",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountDto"
+            }
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionDto"
+            }
+          },
+          "setups": {
+            "description": "With their Base rules and variants (effective rules, limits, results)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupDto"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagDto"
+            }
+          },
+          "folders": {
+            "description": "All folders whenever a trade changed, so their counts stay right",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderDto"
+            }
+          },
+          "instruments": {
+            "description": "The user's own rows, and every global row on a first sync or when the global list changed. A user row shadows the global row of its symbol",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstrumentDto"
+            }
+          },
+          "settings": {
+            "nullable": true,
+            "description": "null: unchanged",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SettingsDto"
+              }
+            ]
+          },
+          "reviews": {
+            "description": "Changed reviews, and saved reviews of days whose trades changed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyReviewDto"
+            }
+          },
+          "deleted": {
+            "description": "Removed since the cursor (a deleted trade included)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncDeletedDto"
+            }
+          }
+        },
+        "required": [
+          "cursor",
+          "hasMore",
+          "trades",
+          "accounts",
+          "transactions",
+          "setups",
+          "tags",
+          "folders",
+          "instruments",
+          "settings",
+          "reviews",
+          "deleted"
         ]
       }
     }

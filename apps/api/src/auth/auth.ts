@@ -2,6 +2,7 @@ import { passkey } from "@better-auth/passkey";
 import { redisStorage } from "@better-auth/redis-storage";
 import { Logger } from "@nestjs/common";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, emailOTP } from "better-auth/plugins";
 import type { Redis } from "ioredis";
@@ -9,6 +10,7 @@ import { v7 as uuidv7 } from "uuid";
 import type { Env } from "../config/env.js";
 import type { Database } from "../db/client.js";
 import * as schema from "../db/schema/auth.js";
+import { deletionPending } from "../me/deletion-pending.js";
 import { androidApkKeyHashOrigin } from "./android-origin.js";
 import { hashEmailCode } from "./email/code-hash.js";
 import type { EmailCodeLedger } from "./email/code-ledger.js";
@@ -42,6 +44,19 @@ export function createAuth({ env, db, redis, mailer, ledger }: AuthDeps) {
     // Postgres so a Redis restart doesn't sign everyone out.
     secondaryStorage: redisStorage({ client: redis, keyPrefix: "better-auth:" }),
     session: { storeSessionInDatabase: true },
+    databaseHooks: {
+      session: {
+        create: {
+          // No new session, by any sign-in route, for an account whose deletion is under way
+          // (DELETE /me, PLAN.md §4). Its sessions were all ended when deletion was asked for.
+          before: async (session) => {
+            if (await deletionPending(db, session.userId)) {
+              throw new APIError("FORBIDDEN", { message: "Account is being deleted", code: "ACCOUNT_DELETING" });
+            }
+          },
+        },
+      },
+    },
     telemetry: { enabled: false },
 
     emailAndPassword: {

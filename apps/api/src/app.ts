@@ -1,8 +1,10 @@
 import { RequestMethod, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
-import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
+import { ETAG_EXTENSION } from "./common/concurrency.js";
+import { ProblemDto } from "./common/problem.dto.js";
 import { ProblemFilter } from "./common/problem.filter.js";
 import type { Env } from "./config/env.js";
 import type { Mailer } from "./auth/email/mailer.js";
@@ -45,5 +47,36 @@ export function buildOpenApiDocument(app: NestFastifyApplication) {
     .addServer("https://journal.wisdomose.com")
     .addBearerAuth({ type: "http", scheme: "bearer", description: "Better Auth session token (set-auth-token header)" })
     .build();
-  return SwaggerModule.createDocument(app, config);
+  return describeErrorsAndETags(SwaggerModule.createDocument(app, config, { extraModels: [ProblemDto] }));
+}
+
+const PROBLEM_JSON = "application/problem+json";
+
+/**
+ * What the decorators can't say on their own: every error under /api/v1 is `application/problem+json`
+ * (the ProblemFilter), with the Problem schema unless a more specific one (a 409 with `current`) is
+ * declared; and the operations marked with ApiETag send an ETag header (the version) with success.
+ */
+function describeErrorsAndETags(document: OpenAPIObject): OpenAPIObject {
+  for (const [path, item] of Object.entries(document.paths)) {
+    if (!path.startsWith(`/${API_PREFIX}/`)) continue;
+    for (const operation of Object.values(item) as { responses?: Record<string, { content?: Record<string, unknown>; headers?: Record<string, unknown> }>; [ETAG_EXTENSION]?: boolean }[]) {
+      if (typeof operation !== "object" || !operation.responses) continue;
+      const etag = operation[ETAG_EXTENSION] === true;
+      delete operation[ETAG_EXTENSION];
+      for (const [status, response] of Object.entries(operation.responses)) {
+        const code = Number(status);
+        if (code >= 400) {
+          const schema = (response.content?.["application/json"] as { schema?: unknown } | undefined)?.schema ?? { $ref: "#/components/schemas/ProblemDto" };
+          response.content = { [PROBLEM_JSON]: { schema } };
+        } else if (etag && code >= 200 && code < 300) {
+          response.headers = {
+            ...response.headers,
+            ETag: { description: 'The version, as `"3"`; send it back as If-Match', schema: { type: "string", example: '"3"' } },
+          };
+        }
+      }
+    }
+  }
+  return document;
 }

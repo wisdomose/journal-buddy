@@ -22,6 +22,7 @@ import {
   stopDistance,
   tradingDay,
 } from "../src/calc/index.js";
+import { equityTimeline } from "../src/trades/equity-timeline.js";
 
 /**
  * Runs every case in spec/calc-cases against the calculation module. The Android unit tests read
@@ -90,6 +91,15 @@ const runners: Record<string, (input: any, expected: any) => void> = {
       asOf: i.as_of,
     });
     expectDecimal(result, e.equity, "equity");
+    // The server's many-instants form (rule breaks) must agree with it.
+    if (i.as_of != null) {
+      const timeline = equityTimeline({
+        startingBalance: i.starting_balance,
+        trades: i.trades.map((t: any) => ({ status: t.status, closedAt: t.closed_at, netPnl: t.net_pnl })),
+        transactions: i.transactions,
+      });
+      expectDecimal(timeline(i.as_of), e.equity, "equity");
+    }
   },
   "fx-rates": (i, e) => {
     const chosen = chooseRate(i.rates, i.from, i.to, i.on);
@@ -173,4 +183,20 @@ describe("spec/calc-cases", () => {
       }
     });
   }
+});
+
+describe("equityTimeline", () => {
+  it("gives equity()'s answer at every instant, ties and unsorted input included", () => {
+    const hour = (h: number) => new Date(Date.UTC(2026, 11, 1) + h * 3600_000).toISOString();
+    const trades = [5, 1, 3, 3, 8, 2].map((h, i) => ({ status: i === 5 ? ("open" as const) : ("closed" as const), closedAt: i === 5 ? null : hour(h), netPnl: i === 5 ? null : `${(i - 2) * 123.45}` }));
+    const transactions = [
+      { kind: "deposit" as const, amount: "1000", at: hour(3) },
+      { kind: "withdrawal" as const, amount: "250.5", at: hour(0) },
+      { kind: "deposit" as const, amount: "0.01", at: hour(9) },
+    ];
+    const timeline = equityTimeline({ startingBalance: "5000", trades, transactions });
+    for (let h = -1; h <= 10; h += 0.5) {
+      expect(timeline(hour(h)).toString()).toBe(equity({ startingBalance: "5000", trades, transactions, asOf: hour(h) }).toString());
+    }
+  });
 });

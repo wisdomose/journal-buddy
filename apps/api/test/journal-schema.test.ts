@@ -23,6 +23,8 @@ let otherToken: string;
 let userId: string;
 
 const EURUSD = "01a27a85-a04d-71fe-a764-bafae74bd4ed";
+/** The instrument specs a trade carries (its own copy, PLAN.md §6). */
+const EURUSD_SPECS = { pipSize: "0.0001", contractSize: "100000", sizeStep: "0.01", pricePrecision: 5, baseCcy: "EUR", quoteCcy: "USD" };
 
 /** The Postgres error behind a failed Drizzle query (constraint name, code). */
 async function pgError(query: Promise<unknown>): Promise<{ code?: string; constraint?: string }> {
@@ -114,7 +116,7 @@ describe("journal schema", () => {
     [{ id: tradeId }] = await db
       .insert(trades)
       .values({
-        userId, accountId, instrumentId: EURUSD, setupId, variantId, direction: "long",
+        userId, accountId, instrumentId: EURUSD, ...EURUSD_SPECS, setupId, variantId, direction: "long",
         entryPrice: "1.08450", stopPrice: "1.08450", stopPriceInitial: "1.08290", targetPrice: "1.08866", size: "1.20",
         openedAt: new Date("2026-03-10T08:15:00Z"), session: "london", notes: "Clean breakouts after the Asian range",
         externalId: "mt5-1001", source: "mt5",
@@ -161,7 +163,7 @@ describe("journal schema", () => {
   });
 
   it("external_id is unique per account when set", async () => {
-    const base = { userId, instrumentId: EURUSD, direction: "short" as const, entryPrice: "1.1", size: "0.5", openedAt: new Date() };
+    const base = { userId, instrumentId: EURUSD, ...EURUSD_SPECS, direction: "short" as const, entryPrice: "1.1", size: "0.5", openedAt: new Date() };
     expect(await pgError(db.insert(trades).values({ ...base, accountId, externalId: "mt5-1001" }))).toMatchObject({ constraint: "trades_external_uq" });
     await db.insert(trades).values([{ ...base, accountId: otherAccountId, externalId: "mt5-1001" }, { ...base, accountId }, { ...base, accountId }]);
   });

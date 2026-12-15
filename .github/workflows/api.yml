@@ -48,9 +48,16 @@ jobs:
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+      # Stands in for R2 in the screenshot and account-deletion tests; creates the bucket "test".
+      s3:
+        image: adobe/s3mock:latest
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: test
+        ports: ["9090:9090"]
     env:
       TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/journal_test
       TEST_REDIS_URL: redis://localhost:6379
+      TEST_S3_URL: http://localhost:9090
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

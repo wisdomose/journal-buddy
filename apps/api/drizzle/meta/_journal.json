@@ -22,6 +22,20 @@
       "when": 1797351974511,
       "tag": "0002_instruments_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797354154943,
+      "tag": "0003_m2_rules_archive_breaks",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797368484108,
+      "tag": "0004_m2_sync_snapshots_replay",
+      "breakpoints": true
     }
   ]
 }

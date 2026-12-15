@@ -84,6 +84,8 @@ export interface Harness {
 export async function startHarness(options: { frankfurter?: FrankfurterStub } = {}): Promise<Harness> {
   const databaseUrl = process.env.TEST_DATABASE_URL ?? "postgres://postgres:test@127.0.0.1:55432/journal_test";
   const redisUrl = process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:56379";
+  // An S3-compatible server standing in for R2 (adobe/s3mock), with the bucket "test".
+  const s3Url = process.env.TEST_S3_URL ?? "http://127.0.0.1:59090";
 
   const admin = new pg.Client({ connectionString: databaseUrl });
   await admin.connect();
@@ -108,6 +110,7 @@ export async function startHarness(options: { frankfurter?: FrankfurterStub } = 
     R2_ACCESS_KEY_ID: "test",
     R2_SECRET_ACCESS_KEY: "test",
     R2_BUCKET: "test",
+    R2_ENDPOINT: s3Url,
     ANDROID_APK_CERT_SHA256: TEST_CERT_SHA256,
     FRANKFURTER_URL: frankfurterUrl,
   });
@@ -183,3 +186,34 @@ export async function signUpAndSignIn(h: Harness, email: string, ip = freshIp())
   expect(token).toBeTruthy();
   return token!;
 }
+
+/** A JSON call to the API as one user: the parsed body (problem+json too) and the response. */
+export function client(h: Harness, token: string) {
+  const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await fetch(h.url(`/api/v1${path}`), {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    let json: any;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = text;
+    }
+    return { status: res.status, body: json, headers: res.headers };
+  };
+  return {
+    get: (path: string, headers?: Record<string, string>) => call("GET", path, undefined, headers),
+    post: (path: string, body?: unknown, headers?: Record<string, string>) => call("POST", path, body ?? {}, headers),
+    put: (path: string, body: unknown, headers?: Record<string, string>) => call("PUT", path, body, headers),
+    patch: (path: string, body: unknown, headers?: Record<string, string>) => call("PATCH", path, body, headers),
+    del: (path: string, headers?: Record<string, string>, body?: unknown) => call("DELETE", path, body, headers),
+  };
+}
+export type Client = ReturnType<typeof client>;

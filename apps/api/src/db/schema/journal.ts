@@ -1,6 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
+  bigserial,
   boolean,
   check,
   customType,
@@ -18,7 +20,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { v7 as uuidv7 } from "uuid";
-import { DIRECTIONS, RISK_MODES, RULE_CHANGE_ACTIONS, RULE_KINDS, SESSIONS } from "../../calc/index.js";
+import { DIRECTIONS, RISK_MODES, RULE_BREAK_KINDS, RULE_CHANGE_ACTIONS, RULE_KINDS, SESSIONS } from "../../calc/index.js";
 import { user } from "./auth.js";
 
 /**
@@ -41,6 +43,7 @@ export const ruleChangeAction = journalSchema.enum("rule_change_action", RULE_CH
 export const tradeDirection = journalSchema.enum("trade_direction", DIRECTIONS);
 export const tradeStatus = journalSchema.enum("trade_status", ["open", "closed"]);
 export const tradingSession = journalSchema.enum("trading_session", SESSIONS);
+export const ruleBreakKind = journalSchema.enum("rule_break_kind", RULE_BREAK_KINDS);
 export const tagKind = journalSchema.enum("tag_kind", ["mood", "mistake"]);
 export const screenshotStatus = journalSchema.enum("screenshot_status", ["pending", "ready"]);
 export const tradeEventKind = journalSchema.enum("trade_event_kind", ["opened", "stop_moved", "partial", "closed", "note"]);
@@ -49,20 +52,38 @@ export const runStatus = journalSchema.enum("run_status", ["pending", "running",
 
 // ── Column kinds ─────────────────────────────────────────────────────────────────────────────────
 
-/** Prices: up to 14 whole digits and 10 decimals (BTC to sub-cent coins). */
-const price = (name: string) => numeric(name, { precision: 24, scale: 10 });
-/** Sizes in lots or units: 8 decimals covers crypto quantities. */
-const quantity = (name: string) => numeric(name, { precision: 24, scale: 8 });
-/** Money in the account currency, stored rounded (half-even, 2 decimals). */
-const money = (name: string) => numeric(name, { precision: 20, scale: 2 });
-/** Fees as entered or imported, before they meet the rounded P&L. */
-const fee = (name: string) => numeric(name, { precision: 20, scale: 8 });
-/** Exchange rates: room for 10 significant digits from about 1e-6 to 1e14. */
-const rate = (name: string) => numeric(name, { precision: 30, scale: 16 });
-/** R multiples, 2 decimals. */
-const rMultiple = (name: string) => numeric(name, { precision: 12, scale: 2 });
-/** A risk setting: a percentage (0.5 = 0.5%) or an amount in the account currency. */
-const riskValue = (name: string) => numeric(name, { precision: 20, scale: 8 });
+/**
+ * Each kind of number's column size (PLAN.md §6). Request validation reads the same sizes
+ * (common/validation.ts), so a value the API takes is stored exactly as sent.
+ */
+export const DECIMAL_COLUMNS = {
+  /** Prices: up to 14 whole digits and 10 decimals (BTC to sub-cent coins). */
+  price: { precision: 24, scale: 10 },
+  /** Sizes in lots or units: 8 decimals covers crypto quantities. */
+  quantity: { precision: 24, scale: 8 },
+  /** Money in the account currency, stored rounded (half-even, 2 decimals). */
+  money: { precision: 20, scale: 2 },
+  /** Fees as entered or imported, before they meet the rounded P&L. */
+  fee: { precision: 20, scale: 8 },
+  /** Exchange rates: room for 10 significant digits from about 1e-6 to 1e14. */
+  rate: { precision: 30, scale: 16 },
+  /** R multiples, 2 decimals. */
+  r: { precision: 12, scale: 2 },
+  /** A risk setting: a percentage (0.5 = 0.5%) or an amount in the account currency. */
+  riskValue: { precision: 20, scale: 8 },
+  /** Leverage, 30 or 1.5. */
+  leverage: { precision: 10, scale: 2 },
+} as const;
+export type DecimalColumn = keyof typeof DECIMAL_COLUMNS;
+
+const decimal = (kind: DecimalColumn) => (name: string) => numeric(name, DECIMAL_COLUMNS[kind]);
+const price = decimal("price");
+const quantity = decimal("quantity");
+const money = decimal("money");
+const fee = decimal("fee");
+const rate = decimal("rate");
+const rMultiple = decimal("r");
+const riskValue = decimal("riskValue");
 /** A currency or asset code: USD, JPY, USDT, XAU. */
 const currency = (name: string) => text(name);
 const currencyCheck = (name: string, column: AnyPgColumn) => check(name, sql`${column} ~ '^[A-Z]{3,5}$'`);
@@ -86,8 +107,16 @@ const timestamps = {
     .defaultNow()
     .$onUpdate(() => new Date()),
 };
-/** Created/updated times plus the optimistic-concurrency version sent as If-Match (PLAN.md §7). */
-const audit = { ...timestamps, version: integer("version").notNull().default(1) };
+/**
+ * The user's change counter when the row was last written (PLAN.md §9, GET /sync). Set by a trigger
+ * on every insert and update from `journal.sync_counters`, whose row lock is held until commit, so a
+ * user's numbers are handed out in commit order and a reader never skips one. 0 on global rows.
+ */
+const syncSeq = () => bigint("sync_seq", { mode: "number" }).notNull().default(0);
+/** Created/updated times, the optimistic-concurrency version sent as If-Match (PLAN.md §7), and the sync number. */
+const audit = { ...timestamps, version: integer("version").notNull().default(1), syncSeq: syncSeq() };
+/** GET /sync reads each table's rows of one user after a sync number. */
+const syncIndex = (name: string, t: { userId: AnyPgColumn; syncSeq: AnyPgColumn }) => index(name).on(t.userId, t.syncSeq);
 
 // ── Accounts ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -107,6 +136,7 @@ export const tradingAccounts = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("trading_accounts_sync_idx", t),
     index("trading_accounts_user_idx").on(t.userId),
     uniqueIndex("trading_accounts_external_uq")
       .on(t.userId, t.source, t.externalAccountId)
@@ -129,7 +159,9 @@ export const accountTransactions = journalSchema.table(
     note: text("note"),
     ...audit,
   },
-  (t) => [index("account_transactions_account_at_idx").on(t.accountId, t.at), check("account_transactions_amount_ck", sql`${t.amount} > 0`)],
+  (t) => [
+    syncIndex("account_transactions_sync_idx", t),
+    index("account_transactions_account_at_idx").on(t.accountId, t.at), check("account_transactions_amount_ck", sql`${t.amount} > 0`)],
 );
 
 // ── Instruments and rates ────────────────────────────────────────────────────────────────────────
@@ -147,15 +179,16 @@ export const instruments = journalSchema.table(
     assetClass: assetClass("asset_class").notNull(),
     baseCcy: currency("base_ccy"),
     quoteCcy: currency("quote_ccy").notNull(),
-    pipSize: numeric("pip_size", { precision: 24, scale: 10 }).notNull(),
-    contractSize: numeric("contract_size", { precision: 24, scale: 8 }).notNull(),
-    sizeStep: numeric("size_step", { precision: 24, scale: 8 }).notNull(),
+    pipSize: price("pip_size").notNull(),
+    contractSize: quantity("contract_size").notNull(),
+    sizeStep: quantity("size_step").notNull(),
     pricePrecision: smallint("price_precision").notNull(),
     /** Seed values are conventional; the owner checks them against their broker. */
     needsBrokerCheck: boolean("needs_broker_check").notNull().default(false),
     ...audit,
   },
   (t) => [
+    syncIndex("instruments_sync_idx", t),
     uniqueIndex("instruments_global_symbol_uq")
       .on(t.symbol)
       .where(sql`${t.userId} is null`),
@@ -224,7 +257,9 @@ export const setups = journalSchema.table(
     riskValue: riskValue("risk_value").notNull(),
     ...audit,
   },
-  (t) => [index("setups_user_idx").on(t.userId), limitsCheck("setups_limits_ck", t)],
+  (t) => [
+    syncIndex("setups_sync_idx", t),
+    index("setups_user_idx").on(t.userId), limitsCheck("setups_limits_ck", t)],
 );
 
 /** The Base variant's rules. */
@@ -239,9 +274,13 @@ export const setupRules = journalSchema.table(
     kind: ruleKind("kind").notNull(),
     text: text("text").notNull(),
     position: integer("position").notNull(),
+    /** A rule trades were checked against is archived instead of deleted; it leaves the effective rules. */
+    archived: boolean("archived").notNull().default(false),
     ...audit,
   },
-  (t) => [index("setup_rules_setup_idx").on(t.setupId, t.position)],
+  (t) => [
+    syncIndex("setup_rules_sync_idx", t),
+    index("setup_rules_setup_idx").on(t.setupId, t.position)],
 );
 
 export const setupVariants = journalSchema.table(
@@ -261,6 +300,7 @@ export const setupVariants = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("setup_variants_sync_idx", t),
     uniqueIndex("setup_variants_key_uq").on(t.setupId, t.key),
     // Exactly one main variant per setup: the index allows at most one, the API keeps at least one.
     uniqueIndex("setup_variants_one_main_uq")
@@ -291,13 +331,16 @@ export const variantRuleChanges = journalSchema.table(
     text: text("text"),
     /** For add: required. For replace: null keeps the Base rule's position. */
     position: integer("position"),
+    /** A change trades were checked against is archived instead of deleted; it no longer applies. */
+    archived: boolean("archived").notNull().default(false),
     ...audit,
   },
   (t) => [
+    syncIndex("variant_rule_changes_sync_idx", t),
     index("variant_rule_changes_variant_idx").on(t.variantId),
     uniqueIndex("variant_rule_changes_rule_uq")
       .on(t.variantId, t.setupRuleId)
-      .where(sql`${t.setupRuleId} is not null`),
+      .where(sql`${t.setupRuleId} is not null and not ${t.archived}`),
     check(
       "variant_rule_changes_shape_ck",
       sql`case ${t.action} when 'add' then ${t.setupRuleId} is null and ${t.kind} is not null and ${t.text} is not null and ${t.position} is not null when 'replace' then ${t.setupRuleId} is not null and ${t.text} is not null else ${t.setupRuleId} is not null end`,
@@ -318,6 +361,7 @@ export const comparisons = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("comparisons_sync_idx", t),
     index("comparisons_user_idx").on(t.userId),
     check("comparisons_items_ck", sql`jsonb_typeof(${t.items}) = 'array' and jsonb_array_length(${t.items}) between 2 and 4`),
   ],
@@ -354,12 +398,23 @@ export const trades = journalSchema.table(
     /** Size-weighted average of the exits once closed. */
     exitPrice: price("exit_price"),
     size: quantity("size").notNull(),
+    /**
+     * The instrument's specs as the trade uses them (PLAN.md §6): copied from the instrument when the
+     * trade is logged or moved to another instrument, and never changed by editing the instrument, so
+     * an old trade's numbers stay what they were.
+     */
+    pipSize: price("pip_size").notNull(),
+    contractSize: quantity("contract_size").notNull(),
+    sizeStep: quantity("size_step").notNull(),
+    pricePrecision: smallint("price_precision").notNull(),
+    baseCcy: currency("base_ccy"),
+    quoteCcy: currency("quote_ccy").notNull(),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     status: tradeStatus("status").notNull().default("open"),
     commission: fee("commission").notNull().default("0"),
     swapFunding: fee("swap_funding").notNull().default("0"),
-    leverage: numeric("leverage", { precision: 10, scale: 2 }),
+    leverage: decimal("leverage")("leverage"),
     /** Quote currency → account currency, 10 significant digits, chosen once and kept (PLAN.md §5). */
     fxRateUsed: rate("fx_rate_used"),
     session: tradingSession("session"),
@@ -372,6 +427,11 @@ export const trades = journalSchema.table(
     netPnl: money("net_pnl"),
     /** The broker's own P&L on an imported trade; when set, it is the net P&L. */
     brokerPnl: money("broker_pnl"),
+    /**
+     * Which rules the trade breaks (PLAN.md §5), recomputed by the API whenever this trade or another
+     * trade of its setup, account and trading day changes. Empty: none, or no setup.
+     */
+    ruleBreaks: ruleBreakKind("rule_breaks").array().notNull().default(sql`'{}'`),
     notes: text("notes"),
     source: dataSource("source").notNull().default("manual"),
     externalId: text("external_id"),
@@ -381,6 +441,7 @@ export const trades = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("trades_sync_idx", t),
     uniqueIndex("trades_external_uq")
       .on(t.accountId, t.externalId)
       .where(sql`${t.externalId} is not null`),
@@ -425,7 +486,9 @@ export const tradeExits = journalSchema.table(
     at: timestamp("at", { withTimezone: true }).notNull(),
     ...audit,
   },
-  (t) => [index("trade_exits_trade_idx").on(t.tradeId, t.at), check("trade_exits_size_ck", sql`${t.size} > 0 and ${t.price} > 0`)],
+  (t) => [
+    syncIndex("trade_exits_sync_idx", t),
+    index("trade_exits_trade_idx").on(t.tradeId, t.at), check("trade_exits_size_ck", sql`${t.size} > 0 and ${t.price} > 0`)],
 );
 
 /**
@@ -450,6 +513,7 @@ export const tradeRuleChecks = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("trade_rule_checks_sync_idx", t),
     check("trade_rule_checks_one_rule_ck", sql`num_nonnulls(${t.setupRuleId}, ${t.variantRuleChangeId}) = 1`),
     uniqueIndex("trade_rule_checks_rule_uq")
       .on(t.tradeId, t.setupRuleId)
@@ -474,7 +538,9 @@ export const tags = journalSchema.table(
     position: integer("position").notNull().default(0),
     ...audit,
   },
-  (t) => [uniqueIndex("tags_name_uq").on(t.userId, t.kind, t.name)],
+  (t) => [
+    syncIndex("tags_sync_idx", t),
+    uniqueIndex("tags_name_uq").on(t.userId, t.kind, t.name)],
 );
 
 export const tradeTags = journalSchema.table(
@@ -489,7 +555,9 @@ export const tradeTags = journalSchema.table(
       .references(() => tags.id, { onDelete: "cascade" }),
     ...audit,
   },
-  (t) => [primaryKey({ name: "trade_tags_pk", columns: [t.tradeId, t.tagId] }), index("trade_tags_tag_idx").on(t.tagId)],
+  (t) => [
+    syncIndex("trade_tags_sync_idx", t),
+    primaryKey({ name: "trade_tags_pk", columns: [t.tradeId, t.tagId] }), index("trade_tags_tag_idx").on(t.tagId)],
 );
 
 export const tradeScreenshots = journalSchema.table(
@@ -511,6 +579,7 @@ export const tradeScreenshots = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("trade_screenshots_sync_idx", t),
     uniqueIndex("trade_screenshots_object_key_uq").on(t.objectKey),
     index("trade_screenshots_trade_idx").on(t.tradeId, t.position),
     // The cleanup job looks for uploads still pending after 24 hours.
@@ -534,7 +603,9 @@ export const tradeEvents = journalSchema.table(
     data: jsonb("data").notNull().default(sql`'{}'::jsonb`),
     ...audit,
   },
-  (t) => [index("trade_events_trade_idx").on(t.tradeId, t.at)],
+  (t) => [
+    syncIndex("trade_events_sync_idx", t),
+    index("trade_events_trade_idx").on(t.tradeId, t.at)],
 );
 
 // ── Reviews, folders, settings, reports, imports ─────────────────────────────────────────────────
@@ -556,6 +627,8 @@ export const dailyReviews = journalSchema.table(
     focus: smallint("focus"),
     patience: smallint("patience"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    /** When the phone last changed the review; the same value sent again is a replay (PLAN.md §7). */
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }),
     // concat_ws isn't immutable, so a generated column can't use it; || with coalesce is.
     search: searchVector(
       sql.raw(
@@ -567,6 +640,7 @@ export const dailyReviews = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("daily_reviews_sync_idx", t),
     uniqueIndex("daily_reviews_date_uq").on(t.userId, t.date),
     index("daily_reviews_search_idx").using("gin", t.search),
     check(
@@ -587,7 +661,9 @@ export const folders = journalSchema.table(
     position: integer("position").notNull().default(0),
     ...audit,
   },
-  (t) => [index("folders_user_idx").on(t.userId, t.position)],
+  (t) => [
+    syncIndex("folders_sync_idx", t),
+    index("folders_user_idx").on(t.userId, t.position)],
 );
 
 /** One row per user, keyed by the user. */
@@ -603,7 +679,9 @@ export const userSettings = journalSchema.table(
     baseCurrency: currency("base_currency").notNull().default("USD"),
     ...audit,
   },
-  (t) => [currencyCheck("user_settings_base_currency_ck", t.baseCurrency)],
+  (t) => [
+    syncIndex("user_settings_sync_idx", t),
+    currencyCheck("user_settings_base_currency_ck", t.baseCurrency)],
 );
 
 export const reports = journalSchema.table(
@@ -621,6 +699,7 @@ export const reports = journalSchema.table(
     ...audit,
   },
   (t) => [
+    syncIndex("reports_sync_idx", t),
     index("reports_user_period_idx").on(t.userId, t.periodStart.desc()),
     check("reports_period_ck", sql`${t.periodEnd} >= ${t.periodStart}`),
   ],
@@ -642,7 +721,9 @@ export const syncRuns = journalSchema.table(
     error: text("error"),
     ...audit,
   },
-  (t) => [index("sync_runs_account_idx").on(t.accountId, t.startedAt.desc())],
+  (t) => [
+    syncIndex("sync_runs_sync_idx", t),
+    index("sync_runs_account_idx").on(t.accountId, t.startedAt.desc())],
 );
 
 export const importJobs = journalSchema.table(
@@ -662,5 +743,49 @@ export const importJobs = journalSchema.table(
     error: text("error"),
     ...audit,
   },
-  (t) => [index("import_jobs_user_idx").on(t.userId, t.createdAt.desc())],
+  (t) => [
+    syncIndex("import_jobs_sync_idx", t),
+    index("import_jobs_user_idx").on(t.userId, t.createdAt.desc())],
 );
+
+// ── Sync and account deletion ────────────────────────────────────────────────────────────────────
+
+/**
+ * Each user's change counter (PLAN.md §9). Every insert or update of a user's row takes the next
+ * number from here (a trigger, `journal.next_sync_seq`). No foreign key: the deletion cascade writes
+ * here while the user row goes, and the account-deletion job removes the row afterwards.
+ */
+export const syncCounters = journalSchema.table("sync_counters", {
+  userId: uuid("user_id").primaryKey(),
+  seq: bigint("seq", { mode: "number" }).notNull().default(0),
+});
+
+/**
+ * One row per hard-deleted row of a user (a trigger on every table that has a sync number), so GET
+ * /sync can say what went. `entity` is the table name; `parent_id` the trade, account, setup or
+ * variant it belonged to. No foreign key, for the same reason as sync_counters.
+ */
+export const syncTombstones = journalSchema.table(
+  "sync_tombstones",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    userId: uuid("user_id").notNull(),
+    entity: text("entity").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    parentId: uuid("parent_id"),
+    syncSeq: bigint("sync_seq", { mode: "number" }).notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sync_tombstones_user_seq_idx").on(t.userId, t.syncSeq)],
+);
+
+/**
+ * A user whose account is being deleted (DELETE /me, PLAN.md §4). While the row exists Better Auth
+ * refuses to create a session for them and no new uploads are signed; it goes with the user.
+ */
+export const accountDeletions = journalSchema.table("account_deletions", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+});

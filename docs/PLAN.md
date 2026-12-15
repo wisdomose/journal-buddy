@@ -139,7 +139,8 @@ to slow requests down.
   - Signing up again with an email that already has an account answers the same as a new sign-up (Better Auth does this when verification is required), so the app never shows "email in use".
 - **Digital Asset Links:** the API serves `https://journal.wisdomose.com/.well-known/assetlinks.json`. It is needed by both App Links and passkeys.
 - **Passkeys:** `rpID = journal.wisdomose.com`, `rpName = Journal Buddy`. After the first sign-in the app offers `Mobile — Add passkey`. `Account & security` lists passkeys (device, date added, remove) and can add one.
-- **Account deletion:** in the app only, `Mobile — Delete account · Confirm` (type DELETE). Deletes the user, their trades, screenshots (including the R2 objects), setups and reviews. There is no web deletion page: the owner is the only user and the app is not on Google Play. If it is ever published there, Play requires a web page for deletion requests too (https://support.google.com/googleplay/android-developer/answer/13327111).
+- **Account deletion:** in the app only, `Mobile — Delete account · Confirm` (type DELETE). Deletes the user, their trades, screenshots (including the R2 objects), setups and reviews.
+  - **Settled at M2:** `DELETE /api/v1/me` with an optional `{password}`. It is checked the way Better Auth's own delete-user is checked: the password if one is sent, otherwise a session younger than Better Auth's `freshAge` (one day); failing either answers 403 `wrong_password` or `session_not_fresh`. It records the request in `account_deletions` (from then on Better Auth refuses to start a session, 403 `ACCOUNT_DELETING`, and screenshot upload URLs answer 403 `account_deleting`), ends every session at once and answers 202. A BullMQ job then deletes every R2 object under `users/<id>/`, then the trades, then the Better Auth user, which cascades to every other row (the `account_deletions` row included). The job tries five times; a job that failed every try is removed and queued again when the deletion is requested again, and a daily sweep (04:43 UTC) re-queues every request still in `account_deletions`. There is no web deletion page: the owner is the only user and the app is not on Google Play. If it is ever published there, Play requires a web page for deletion requests too (https://support.google.com/googleplay/android-developer/answer/13327111).
 - **Passkey spike (do this first in M0).** Prove that the native Android app can register and sign in with passkeys against Better Auth's passkey plugin.
   - Use Android Credential Manager with the Digital Asset Links file above.
   - Better Auth's docs only cover Expo, not native Android. Two things need confirming:
@@ -253,6 +254,19 @@ Session hours are not stored: they are built into the calculation module (§5).
 - Full-text search: `trades.search` (notes) and `daily_reviews.search` (all six text fields) are generated English `tsvector` columns with GIN indexes.
 - The instruments seed is migration `0002_instruments_seed.sql`: 19 global rows with fixed ids, all `needs_broker_check`.
 
+**Settled at M2** (migration `0003_m2_rules_archive_breaks.sql`):
+
+- `trades.rule_breaks` (enum array of `unchecked_rule`, `risk_above_limit`, `after_daily_loss_stop`, `over_max_trades_per_day`, `in_cooloff`) holds each trade's breaks, kept up to date by the API (§7).
+- `setup_rules.archived` and `variant_rule_changes.archived`: a rule or change some trade was checked against is archived instead of deleted, and no longer counts in the effective rules. The one-change-per-Base-rule index covers live changes only.
+- A trade's checklist is a snapshot: when it is created, or its setup or variant changes, it gets one `trade_rule_checks` row per effective rule of its variant at that moment (followed or not). Its "unchecked" break is judged against those rows, so editing a variant's rules later never rewrites an old trade.
+
+**Settled at M2, review fixes** (migration `0004_m2_sync_snapshots_replay.sql`):
+
+- A trade keeps a copy of its instrument's specs: `pip_size`, `contract_size`, `size_step`, `price_precision`, `base_ccy`, `quote_ccy`, taken when it is created and again only when its `instrument_id` changes. Editing an instrument later never changes a logged trade's P&L, R or pips. Existing trades were filled from their instrument.
+- `daily_reviews.client_updated_at`: the replay key, as on trades.
+- Sync bookkeeping (§9): every table above with a `user_id` has `sync_seq bigint`, set by a trigger on every insert and update from the user's counter in `sync_counters (user_id, seq)`. A hard delete writes a row to `sync_tombstones (user_id, entity (table name), entity_id, parent_id, sync_seq, deleted_at)`. Renaming an account, instrument, setup, variant or tag re-stamps the trades that show the name. Tombstones are kept; both tables are cleared when the user is deleted.
+- `account_deletions (user_id, requested_at)`: deletions asked for and not finished (§4).
+
 ## 7. API (NestJS on Fastify, `/api/v1`, JSON, OpenAPI via @nestjs/swagger)
 
 **Conventions**
@@ -261,6 +275,18 @@ Session hours are not stored: they are built into the calculation module (§5).
 - List endpoints use cursor pagination.
 - Every update accepts `If-Match: <version>`. If the versions don't match, the API returns 409 with the current server copy.
 - Request validation with class-validator DTOs, which also feed the OpenAPI document.
+
+**Settled at M2 (conventions)**
+
+- Ids in paths are UUIDs. JSON fields are camelCase; money, prices, sizes, rates and R are decimal strings.
+- Top-level lists (`/accounts`, `/accounts/{id}/transactions`, `/setups`, `/tags`, `/folders`, `/trades`) take `limit` (default 50, at most 200) and `cursor`, and answer `{items, nextCursor}`. `nextCursor` is null on the last page. A parent's own sub-lists (a setup's rules and variants) come whole. `GET /instruments` stays a plain array (a small reference list, built at M1).
+- `If-Match` takes `3`, `"3"` or `W/"3"`. A wrong version answers 409, `code: version_conflict`, with the server's copy in `current`. Single-item responses carry `ETag: "<version>"`. On PATCH and DELETE, If-Match is optional. `PUT /trades/{id}` and `PUT /reviews/{date}` need it once the item exists (the §9 rule: an offline write meets the server's copy, and the server's copy wins).
+- Every write of a user's data runs in a transaction that first takes a lock for that user (`pg_advisory_xact_lock(hashtextextended(user_id, 0))`). Two writes from one user (the offline queue sending several at once) run one after the other, so rule breaks, counts and positions are worked out from what the other wrote. Other users are not held up.
+- Decimal strings are checked against their column: at most the column's decimal places and integer digits (price 10 places, size 8, money 2, commission and swap 8, risk value 8, R 2, leverage 2). A value whose derived numbers (risk, P&L, R) would not fit their columns answers 400 `value_out_of_range`.
+- `null` for a field that can't be empty is a 400, like any other invalid value. A field left out is left as it is.
+- A cursor the server didn't hand out answers 400 `bad_cursor`.
+- In the OpenAPI document every error response is `application/problem+json` (the `ProblemDto` schema, or a conflict schema with `current`); responses that carry a version declare the `ETag` header, and updates declare the `If-Match` request header.
+- Things referenced by trades are archived, not deleted. `DELETE /setups/{id}` and `DELETE /setups/{id}/rules/{ruleId}` answer `{outcome: "deleted" | "archived"}`. `DELETE /variants/{id}` retires a variant with trades and refuses the main variant (409 `main_variant`).
 
 **Endpoints**
 
@@ -287,6 +313,33 @@ Session hours are not stored: they are built into the calculation module (§5).
 - **Reports:** `GET/POST /reports`, `GET /reports/{id}` (the report's data), `GET /reports/{id}/export.csv`. The PDF is made on the phone (§8)
 - **CSV import:** `POST /imports` (upload URL plus column mapping), `GET /imports/{id}`
 - **Health:** `GET /healthz`
+- **Added at M2:** `GET /sync?since=` (§9), `GET /accounts/{id}`, `DELETE /me` (§4), `POST /setups/{id}/rules/reorder`, `POST /tags/reorder`, `POST /folders/reorder`, `GET /folders/{id}`.
+
+**Settled at M2 (what the endpoints do)**
+
+- `GET/PUT /settings`: created with the defaults (Africa/Lagos, `r`, USD) on first read. `PUT` replaces all three. The zone must be an IANA name. The response also carries `sessionTimes`: today's built-in sessions on the user's clock, for the read-only Session times sheet. A new zone moves trading days, so every trade's rule breaks are recomputed.
+- Accounts carry `equity`, `closedNet`, `deposits`, `withdrawals`, `closedTrades` and `openTrades`, computed by the calculation module. `accountCurrency` can change only while the account has no trades. Changing the starting balance or a deposit/withdrawal keeps logged trades' numbers, and re-judges their risk limits.
+- `POST /instruments` adds the user's own row. `PATCH` on a global row creates the user's own copy with the changes: a new id, shadowing the global row for that user only. Logged trades keep the instrument they had.
+- Setups: `POST` creates the Base rules and the main variant "A · Base". Responses carry each variant's limit overrides, its effective `limits`, its rule changes, its `effectiveRules` (the Log trade checklist) and `stats`; the setup carries `stats` too. Stats count closed, live trades: `trades`, `wins`, `losses`, `breakeven`, `winRate`, `avgR`, `netR` and `rulesFollowedPct` (closed trades breaking no rule). Testing progress is `stats.trades` of `decideAfterTrades`.
+- Variants: `POST /setups/{id}/variants` makes a `testing` variant with the next free key. It copies its parent's (default: the main variant's) rule changes and overrides, and the request's fields win. `PATCH` takes `ruleChanges` as the full set (`{id?, action, setupRuleId?, kind?, text?, position?}`; an existing change keeps its id). `promote` makes the variant main and the old main `testing`. Changing limits (setup or variant) re-judges that setup's trades.
+- Folders save a filter `{accountIds, instrumentIds, sessions, setupIds, variantIds, tagIds, result, ruleBroken, lastDays}` (camelCase, any subset), and report how many trades they hold.
+- `GET /reviews/{date}` always answers 200: `exists: false`, `version: 0` and empty fields when nothing is saved yet. It also returns the day's trades (`day.trades`, `day.closed`, `day.netR`, `day.tradeIds`). `PUT` writes the whole review; fields left out become empty, and `reviewedAt` is sent by the app ("Mark reviewed"). It needs `clientUpdatedAt`; the same value again answers 200 with the stored review and changes nothing (a replay), as on trades.
+
+**Trades (settled at M2)**
+
+- `PUT /trades/{id}` takes the whole trade: `accountId`, `instrumentId`, `setupId?`, `variantId?` (default: the main variant), `direction`, `entryPrice`, `stopPrice` (the stop now), `targetPrice?`, `size`, `riskMode?`/`riskValue?`, `openedAt`, `exits[]` (the full set, each `{id, price, size, at}` with a client UUIDv7), `commission?`, `swapFunding?`, `leverage?`, `notes?`, `tagIds?` (the full set), `ruleChecks?` (`{setupRuleId | variantRuleChangeId, followed}`) and `clientUpdatedAt`. Left out: `tagIds` and `ruleChecks` stay as they are. A rule missing from a sent `ruleChecks` is not followed.
+- **Size vs risk:** the client sends `size`. The server keeps it if it is above 0 and a multiple of the instrument's `size_step` (else 400 `size_off_step`), and computes `riskAmount` from it at the first stop. `riskMode`/`riskValue` record what the size was worked out from, and are required without a setup. A size that risks more than the setup allows is a rule break (`risk_above_limit`), not an error, so a trade logged offline always syncs.
+- The first stop sent becomes `stopPriceInitial` and never changes; a different `stopPrice` later is a stop move. Only the first stop can't equal the entry; a stop moved to breakeven can.
+- A trade is `closed` once its exits add up to its size. `closedAt` is the last exit, and `exitPrice` the size-weighted average. Realized R and P&L are set only when it is closed. Exits adding up to more than the size are refused. Exit ids are global: an id another trade already uses answers 409 `exit_id_taken`.
+- The size step, pip size, contract size and quote currency come from the trade's own copy of its instrument's specs (§6), refreshed only when `instrumentId` changes.
+- `fx_rate_used` is chosen once with `FxRatesService.chooseStoredRate`, after `ensureRates` when the stored rows don't resolve the pair. It is kept unless the trade date, the instrument's quote currency or the account currency changes. No rate at all answers 503 `fx_rate_unavailable`, so the queue retries.
+- Replay: a PUT whose `clientUpdatedAt` equals the stored one answers 200 with the trade as it is. A PUT for a trade that exists needs `If-Match` with its version, else 409 with `current`; so does one for a deleted trade. Someone else's id answers 404.
+- Events are written by the server from what changed: `opened` on create, `stop_moved` `{from, to}`, `partial` for each new exit that doesn't close the trade, `closed` `{exitPrice, realizedR}`, and `note` `{text}` when the notes change.
+- Rule breaks are recomputed in the same transaction for every trade the write reaches: the trades of the old and new (account, setup) on the old and new trading days. When a trade closes or was closed, the whole account's trades are re-judged too, because equity moves: the old account's as well as the new one's when a closed trade moves. Equity at each trade's opening is worked out once per account (sorted, summed as it goes), so re-judging a 2,000-trade account takes well under two seconds, and the changed breaks are written in one statement. Recomputing changes no version.
+- `GET /trades` filters: `accountId`, `instrumentId`, `session`, `setupId`, `variantId`, `tagId` (repeat the parameter or comma-separate), `result` (`win`/`loss`/`breakeven`/`open`, by realized R), `ruleBroken`, `from`/`to` (trading days in the user's zone), `folderId` (adds the folder's filter) and `q` (notes, `websearch_to_tsquery`). It answers `{items, nextCursor, summary}`, newest opened first; `summary` is counted over every match. Each trade carries everything Trade detail shows: names, pips, `result`, `ruleBreaks`, its checklist, exits, tags, screenshots (with read URLs) and events. `DELETE` is a soft delete.
+- Screenshots: `POST /trades/{id}/screenshots/upload-url` takes `{id (client UUIDv7), contentType (image/png, image/jpeg, image/webp), bytes (≤ 10 MB), timeframeLabel?}`. It creates a `pending` row and returns a presigned PUT, with Content-Type and Content-Length signed, valid 10 minutes. Asking again for a pending screenshot gives a fresh URL; if the type changed, the object already sent under the old type's key is deleted. A trade holds at most 20 screenshots (409 `too_many_screenshots`), and a user at most 2 GB of them, counted from the declared sizes of pending and ready rows (413 `storage_quota_exceeded`). A new screenshot goes last. Objects live under `users/<userId>/trades/<tradeId>/`. `confirm` HEADs the object and checks the size against the one declared. It then reads the first 128 KB with `image-size` for the type and dimensions; a mismatch deletes the object (400). `PATCH` sets the label and/or moves the screenshot to `position` (the others shift). `DELETE` removes the object. Read URLs last 15 minutes.
+- Jobs: queue `screenshots` runs daily at 03:17 UTC and removes rows still `pending` after 24 hours, with their objects. Queue `account-deletion` serves `DELETE /me`.
+- R2: `R2_ENDPOINT` (optional) overrides the S3 endpoint, which defaults to `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`. Tests use an S3-compatible server (`adobe/s3mock`).
 
 **Outside `/api/v1`:** `/api/auth/*` (Better Auth), `/.well-known/assetlinks.json`, `/auth/verify` and `/auth/reset` (browser fallback pages for email links).
 
@@ -326,6 +379,14 @@ Session hours are not stored: they are built into the calculation module (§5).
 - A WorkManager job (network-constrained, with backoff) sends `PUT /trades/{id}` with `If-Match`, then uploads pending screenshots (get the upload URL, PUT to R2, confirm), then replaces local derived fields with the server's response.
 - Lists show a small "not synced" marker on pending items.
 
+**Settled at M2: `GET /api/v1/sync?since=<cursor>&limit=`**
+
+- What changed or was deleted for the signed-in user since the cursor; without `since`, everything (a first sync). It answers `{cursor, hasMore, trades, accounts, transactions, setups, tags, folders, instruments, settings, reviews, deleted}`. Each changed thing is sent whole and as it is now, in the same shape as its own endpoint: a trade with its exits, checklist, tags, screenshots (metadata and read URLs), events and breaks; an account with its equity; a setup with its rules, variants and effective rules. `settings` is null when unchanged. `deleted` lists `{type, id}` for trades (soft-deleted ones too), accounts, transactions, setups, tags, folders and instruments that are gone.
+- How nothing is missed: every write takes the next number from the user's counter (§6), and the counter row stays locked until the write commits, so numbers become visible in order. A sync reads in one `REPEATABLE READ` snapshot: the rows and tombstones numbered after the cursor, in order, up to `limit` (default 500, at most 1000) of them. It sends what they belong to (a changed exit sends its trade, a changed rule its setup) and hands back the last number it covered as the new cursor. A write still in flight when a sync reads has a number above that cursor, so the next sync gets it. A changed trade also resends every account, setup and folder (their totals move) and the review of its trading day.
+- `hasMore: true` means call again with the new cursor at once; a large first sync comes in pages. The global instruments come on a first sync and again only when they change (the cursor carries a stamp of them).
+- The cursor is opaque. One the server didn't make answers 400 `bad_cursor`; the app then starts again with a first sync.
+- Known gap: a review's day totals for a day a trade moved away from are resent only when that day's review or one of its trades changes; the app recomputes day totals from its trades.
+
 ## 10. Code generation
 
 - The API emits `openapi/openapi.json` from @nestjs/swagger (a script, run in CI too).
@@ -349,7 +410,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 - `DATABASE_URL`, `REDIS_URL`
 - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
 - `RESEND_API_KEY`
-- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (and optional `R2_ENDPOINT`, for tests)
 - `ANDROID_APK_CERT_SHA256` (for `assetlinks.json` and the passkey origin)
 
 ## 12. CI (GitHub Actions)

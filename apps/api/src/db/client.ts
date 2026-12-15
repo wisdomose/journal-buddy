@@ -14,3 +14,6 @@ export function createDatabase(pool: pg.Pool): Database {
 
 export const PG_POOL = Symbol("PG_POOL");
 export const DATABASE = Symbol("DATABASE");
+
+/** A transaction or the database itself: what a query helper runs on. */
+export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0] | Database;

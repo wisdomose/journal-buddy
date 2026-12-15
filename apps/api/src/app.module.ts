@@ -12,8 +12,7 @@ import { CoreModule } from "./core.module.js";
 import { DATABASE, type Database } from "./db/client.js";
 import { FxModule } from "./fx/fx.module.js";
 import { HealthController } from "./health/health.controller.js";
-import { InstrumentsController } from "./instruments/instruments.controller.js";
-import { MeController } from "./me/me.controller.js";
+import { JournalModule } from "./journal.module.js";
 import { REDIS } from "./redis/redis.js";
 import { AssetLinksController } from "./well-known/assetlinks.controller.js";
 
@@ -27,6 +26,7 @@ export class AppModule {
         // Background jobs (PLAN.md §7) run in this process, on their own Redis connections.
         BullModule.forRoot({ connection: { url: env.REDIS_URL }, prefix: "jb" }),
         FxModule,
+        JournalModule,
         // Better Auth on /api/auth/*, served through Fastify middleware by the Nest integration, with
         // its session guard registered globally: every route needs a session unless marked
         // @AllowAnonymous().
@@ -42,8 +42,6 @@ export class AppModule {
       ],
       controllers: [
         HealthController,
-        MeController,
-        InstrumentsController,
         EmailLinkController,
         EmailLinkPagesController,
         AssetLinksController,
