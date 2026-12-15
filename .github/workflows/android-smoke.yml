@@ -1,0 +1,60 @@
+# Installs a built APK on an Android emulator, opens it, and keeps the log.
+# Run it by hand with the id of an "Android APK" run whose APK should be tried.
+name: Android smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run id of the Android APK build to test"
+        required: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: journal-buddy.apk
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            ls -la apk
+            adb install -r "$(ls apk/*.apk | head -1)"
+            adb logcat -c
+            adb shell monkey -p com.wisdomose.journalbuddy -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb shell pidof com.wisdomose.journalbuddy && echo "APP STILL RUNNING" || echo "APP NOT RUNNING"
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d > logcat.txt || true
+            echo "----- crash buffer -----"; cat crash.txt
+            adb exec-out screencap -p > screen.png || true
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-logs
+          path: |
+            crash.txt
+            logcat.txt
+            screen.png
+          retention-days: 7
