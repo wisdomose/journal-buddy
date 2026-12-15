@@ -86,7 +86,7 @@ describe("sign-up → verification code → sign-in → /me", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("text/html");
       const html = await res.text();
-      expect(html).toContain("Open this on your phone");
+      expect(html).toContain("Open this link on your phone, or enter this code in the app:");
       expect(html).toContain(`${code.slice(0, 3)} ${code.slice(3)}`);
     }
     const check = await postJson(h, "/api/v1/auth/email-links/check", { kind: "verify", email, code });
@@ -99,7 +99,7 @@ describe("sign-up → verification code → sign-in → /me", () => {
     const check = await postJson(h, "/api/v1/auth/email-links/check", { kind: "verify", email, code: firstCode });
     expect(check.body?.status).toBe("used");
     const html = await (await fetch(h.url(`/auth/verify?email=${encodeURIComponent(email)}&code=${firstCode}`))).text();
-    expect(html).toContain("This link has expired");
+    expect(html).toContain("<h1>Link expired</h1>");
   });
 
   it("verifies with the code and signs straight in", async () => {
@@ -211,7 +211,7 @@ describe("password reset by code", () => {
     const unknown = await postJson(h, "/api/v1/auth/email-links/check", { kind: "reset", email, code: "246802" });
     expect(unknown.body).toEqual({ status: "expired" });
     const html = await (await fetch(h.url(`/auth/reset?email=${encodeURIComponent(email)}&code=135790`))).text();
-    expect(html).toContain("This link has expired");
+    expect(html).toContain("<h1>Link expired</h1>");
   });
 
   it("validates the link check body", async () => {

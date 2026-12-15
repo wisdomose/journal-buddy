@@ -25,7 +25,7 @@ import com.wisdomose.journalbuddy.passkey.PasskeyManager
 import com.wisdomose.journalbuddy.passkey.PasskeyOutcome
 import com.wisdomose.journalbuddy.ui.Forms
 import com.wisdomose.journalbuddy.ui.components.AuthPage
-import com.wisdomose.journalbuddy.ui.components.Banner
+import com.wisdomose.journalbuddy.ui.components.BannerContent
 import com.wisdomose.journalbuddy.ui.components.BannerKind
 import com.wisdomose.journalbuddy.ui.components.DividerWithText
 import com.wisdomose.journalbuddy.ui.components.FieldKind
@@ -34,6 +34,7 @@ import com.wisdomose.journalbuddy.ui.components.Gap
 import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.LabeledField
 import com.wisdomose.journalbuddy.ui.components.PrimaryButton
+import com.wisdomose.journalbuddy.ui.components.RevealBanner
 import com.wisdomose.journalbuddy.ui.components.ScreenTitle
 import com.wisdomose.journalbuddy.ui.components.SecondaryButton
 import com.wisdomose.journalbuddy.ui.components.Wordmark
@@ -114,22 +115,24 @@ fun SignInScreen(
     }) {
         Wordmark()
         Gap(72.dp)
-        ScreenTitle(stringResource(R.string.sign_in_title), stringResource(R.string.sign_in_sub), display = true)
+        ScreenTitle(stringResource(R.string.sign_in_title), null, display = true)
         Gap(28.dp)
 
-        when {
-            !online -> Banner(BannerKind.Info, JbIcons.wifiOff, stringResource(R.string.sign_in_offline_title), stringResource(R.string.sign_in_offline_body))
-            vm.banner == SignInBanner.WrongPassword ->
-                Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.sign_in_wrong_title), stringResource(R.string.sign_in_wrong_body))
-            paused -> Banner(BannerKind.Warn, JbIcons.timer, stringResource(R.string.sign_in_too_many_title), stringResource(R.string.sign_in_too_many_body))
-            vm.banner == SignInBanner.PasskeyFailed ->
-                Banner(BannerKind.Error, JbIcons.keyRound, stringResource(R.string.sign_in_passkey_failed_title), stringResource(R.string.sign_in_passkey_failed_body))
-            vm.banner == SignInBanner.NoPasskey ->
-                Banner(BannerKind.Info, JbIcons.smartphone, stringResource(R.string.sign_in_no_passkey_title), stringResource(R.string.sign_in_no_passkey_body))
-            vm.banner == SignInBanner.Error ->
-                Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title), stringResource(R.string.error_generic_body))
-            else -> null
-        }?.also { Gap(16.dp) }
+        RevealBanner(
+            when {
+                !online -> BannerContent(BannerKind.Info, JbIcons.wifiOff, stringResource(R.string.sign_in_offline_title))
+                vm.banner == SignInBanner.WrongPassword ->
+                    BannerContent(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.sign_in_wrong_title))
+                paused -> BannerContent(BannerKind.Warn, JbIcons.timer, stringResource(R.string.sign_in_too_many_title))
+                vm.banner == SignInBanner.PasskeyFailed ->
+                    BannerContent(BannerKind.Error, JbIcons.keyRound, stringResource(R.string.sign_in_passkey_failed_title))
+                vm.banner == SignInBanner.NoPasskey ->
+                    BannerContent(BannerKind.Info, JbIcons.smartphone, stringResource(R.string.sign_in_no_passkey_title))
+                vm.banner == SignInBanner.Error ->
+                    BannerContent(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title))
+                else -> null
+            },
+        )
 
         PrimaryButton(
             text = stringResource(if (vm.banner == SignInBanner.PasskeyFailed) R.string.sign_in_try_passkey_again else R.string.sign_in_passkey),

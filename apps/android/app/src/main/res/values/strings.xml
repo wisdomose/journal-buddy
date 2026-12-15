@@ -17,123 +17,96 @@
     <string name="placeholder_email">you@example.com</string>
     <string name="rule_min_length">At least 10 characters</string>
     <string name="error_password_too_short">Use at least 10 characters.</string>
-    <string name="error_invalid_email">That doesn\'t look like a full email address.</string>
+    <string name="error_invalid_email">Enter a valid email.</string>
     <string name="error_generic_title">Something went wrong</string>
-    <string name="error_generic_body">Please try again in a moment.</string>
 
     <!-- Sign in -->
     <string name="sign_in_title">Sign in</string>
-    <string name="sign_in_sub">Pick up your journal where you left it.</string>
     <string name="sign_in_passkey">Sign in with a passkey</string>
     <string name="sign_in_try_passkey_again">Try passkey again</string>
-    <string name="sign_in_or_email">or use your email</string>
+    <string name="sign_in_or_email">or</string>
     <string name="sign_in_forgot">Forgot password?</string>
     <string name="sign_in_button">Sign in</string>
     <string name="sign_in_signing_in">Signing in…</string>
     <string name="sign_in_try_again_in">Try again in %1$s</string>
     <string name="sign_in_new_here">New here?</string>
     <string name="sign_in_create_account">Create an account</string>
-    <string name="sign_in_wrong_title">That email and password don\'t match</string>
-    <string name="sign_in_wrong_body">Check both and try again, or reset your password.</string>
+    <string name="sign_in_wrong_title">Wrong email or password</string>
     <string name="sign_in_too_many_title">Too many attempts</string>
-    <string name="sign_in_too_many_body">For your security, email sign-in is paused for 5 minutes. You can still use a passkey.</string>
     <string name="sign_in_offline_title">You\'re offline</string>
-    <string name="sign_in_offline_body">Signing in needs a connection. Anything you logged on this phone is kept.</string>
-    <string name="sign_in_passkey_failed_title">Passkey sign-in didn\'t finish</string>
-    <string name="sign_in_passkey_failed_body">It was cancelled or your phone couldn\'t confirm it. Try again, or use your email and password.</string>
+    <string name="sign_in_passkey_failed_title">Passkey sign-in failed</string>
     <string name="sign_in_no_passkey_title">No passkey on this phone</string>
-    <string name="sign_in_no_passkey_body">Sign in with your email and password, then add a passkey in Settings to skip this next time.</string>
 
     <!-- Create account -->
-    <string name="create_title">Create your journal</string>
-    <string name="create_sub">One account for the app and the web.</string>
+    <string name="create_title">Create account</string>
     <string name="create_button">Create account</string>
     <string name="create_creating">Creating account…</string>
-    <string name="create_next">Next we\'ll email you a code to confirm it\'s you.</string>
     <string name="create_have_account">Already have an account?</string>
     <string name="create_sign_in">Sign in</string>
     <string name="create_in_use_title">That email already has an account</string>
-    <string name="create_in_use_body">Sign in instead, or reset the password if you\'ve forgotten it.</string>
 
     <!-- Verify email -->
     <string name="verify_title">Check your email</string>
-    <string name="verify_sub">We sent a 6-digit code to %1$s.</string>
-    <string name="verify_link_note">Or tap the link in the same email. It opens Journal Buddy and confirms you straight away.</string>
+    <string name="verify_sub">We sent a code to %1$s.</string>
+    <string name="email_link_note">Or tap the link in the email.</string>
     <string name="verify_didnt_get">Didn\'t get it?</string>
     <string name="verify_resend_in">Resend code in %1$s</string>
     <string name="verify_resend">Resend code</string>
-    <string name="verify_wrong_code">That code isn\'t right. Check the email and try again.</string>
-    <string name="verify_too_many">Too many wrong tries for that code. Send a new one.</string>
-    <string name="verify_expired_title">That code has expired</string>
-    <string name="verify_expired_body">Codes last 1 hour. We can send you a new one.</string>
+    <string name="verify_wrong_code">Wrong code.</string>
+    <string name="verify_too_many">Too many tries. Send a new code.</string>
+    <string name="verify_expired_title">Code expired</string>
     <string name="verify_send_new">Send a new code</string>
     <string name="verify_wrong_address">Wrong address?</string>
     <string name="verify_change_email">Change email</string>
     <string name="verified_title">You\'re verified</string>
-    <string name="verified_sub">%1$s is confirmed. Your journal is ready.</string>
     <string name="verified_msg">Email confirmed</string>
     <string name="code_digit_description">Code digit %1$d</string>
 
     <!-- Forgot password -->
-    <string name="forgot_title">Reset your password</string>
-    <string name="forgot_sub">Enter the email you signed up with. We\'ll send a code and a link.</string>
+    <string name="forgot_title">Reset password</string>
     <string name="forgot_send">Send reset code</string>
     <string name="forgot_remembered">Remembered it?</string>
     <string name="forgot_sign_in">Sign in</string>
-    <string name="forgot_sent_sub">If an account exists for %1$s, we\'ve sent a code and a link to reset the password.</string>
-    <string name="forgot_sent_link_note">Or tap the link in the email to set a new password.</string>
+    <string name="forgot_sent_sub">If there\'s an account for %1$s, we\'ve sent a code.</string>
     <string name="forgot_resend_in">Resend in %1$s</string>
     <string name="forgot_resend">Resend</string>
 
     <!-- Set new password -->
-    <string name="new_password_title">Choose a new password</string>
-    <string name="new_password_sub">For %1$s. You\'ll be signed in on this phone afterwards.</string>
+    <string name="new_password_title">Set a new password</string>
+    <string name="new_password_sub">For %1$s.</string>
     <string name="new_password_save">Save password</string>
-    <string name="new_password_mismatch">These don\'t match. Type the same password twice.</string>
+    <string name="new_password_mismatch">Passwords don\'t match.</string>
     <string name="new_password_done_title">Password changed</string>
-    <string name="new_password_done_sub">You\'re signed in. Other phones and browsers were signed out to keep your account safe.</string>
-    <string name="new_password_saved">New password saved</string>
-    <string name="new_password_go">Go to my journal</string>
 
     <!-- Email link -->
-    <string name="link_checking_title">Checking your link…</string>
-    <string name="link_checking_sub">This only takes a moment.</string>
-    <string name="link_expired_title">This link has expired</string>
-    <string name="link_expired_sub">Links work for 1 hour. We\'ll send a fresh code and link to %1$s.</string>
-    <string name="link_send_new_one">Send a new one</string>
+    <string name="link_checking_title">Checking link…</string>
+    <string name="link_expired_title">Link expired</string>
     <string name="link_back_to_sign_in">Back to sign in</string>
-    <string name="link_used_title">This link was already used</string>
-    <string name="link_used_sub">Each link works once. If you\'ve just verified or reset your password, you\'re all set.</string>
+    <string name="link_used_title">Link already used</string>
     <string name="link_sign_in">Sign in</string>
     <string name="link_send_new_link">Send a new link</string>
 
     <!-- Add passkey -->
-    <string name="passkey_add_title">Sign in faster next time</string>
-    <string name="passkey_add_sub">Save a passkey on this phone. Next time you just use your fingerprint, face or screen lock. No password to type.</string>
-    <string name="passkey_point_phishing">Can\'t be phished or guessed</string>
-    <string name="passkey_point_synced">Stays on this phone, synced by Google Password Manager</string>
+    <string name="passkey_add_title">Add a passkey</string>
+    <string name="passkey_add_sub">Sign in with your fingerprint, face or screen lock.</string>
     <string name="passkey_add_button">Add passkey</string>
     <string name="passkey_not_now">Not now</string>
     <string name="passkey_added_title">Passkey added</string>
-    <string name="passkey_added_sub">Next time, tap “Sign in with a passkey” and confirm with your fingerprint or face. You can manage it in Settings.</string>
-    <string name="passkey_failed_title">Couldn\'t add a passkey</string>
-    <string name="passkey_failed_sub">It was cancelled, or this phone has no screen lock set up. You can try again now or later from Settings.</string>
+    <string name="passkey_failed_title">Couldn\'t add passkey</string>
     <string name="passkey_try_again">Try again</string>
     <string name="passkey_skip">Skip for now</string>
 
     <!-- Session ended -->
-    <string name="session_ended_title">Please sign in again</string>
-    <string name="session_ended_sub">Your session ended, so we need to check it\'s you.</string>
+    <string name="session_ended_title">Sign in again</string>
+    <string name="session_ended_sub">Your session ended.</string>
     <plurals name="session_ended_waiting">
         <item quantity="one">%1$d trade is waiting to sync</item>
         <item quantity="other">%1$d trades are waiting to sync</item>
     </plurals>
-    <string name="session_ended_waiting_body">They\'re safe on this phone and will upload as soon as you sign in.</string>
     <string name="session_ended_use_email">Use email and password</string>
 
     <!-- Signed in (M0 placeholder until the Dashboard, M3) -->
     <string name="home_title">You\'re signed in</string>
-    <string name="home_sub">The journal arrives in a later build. This is your account as the server sees it.</string>
     <string name="home_id">Id</string>
     <string name="home_email">Email</string>
     <string name="home_name">Name</string>

@@ -46,7 +46,17 @@ fun NavHostController.goSignIn() {
 
 @Composable
 fun AppNavHost(nav: NavHostController, signedIn: Boolean) {
-    NavHost(nav, startDestination = if (signedIn) HomeRoute else SignInRoute) {
+    val motion = rememberNavMotion(nav)
+    NavHost(
+        nav,
+        startDestination = if (signedIn) HomeRoute else SignInRoute,
+        enterTransition = motion.enter,
+        exitTransition = motion.exit,
+        popEnterTransition = motion.popEnter,
+        popExitTransition = motion.popExit,
+        predictivePopEnterTransition = motion.predictivePopEnter,
+        predictivePopExitTransition = motion.predictivePopExit,
+    ) {
         composable<SignInRoute> {
             SignInScreen(
                 onSignedIn = nav::goSignedIn,

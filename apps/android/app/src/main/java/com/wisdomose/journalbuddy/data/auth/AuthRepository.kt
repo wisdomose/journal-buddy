@@ -51,7 +51,7 @@ class AuthRepository(
     suspend fun checkResetCode(email: String, code: String): AuthResult<Unit> =
         call { betterAuth.checkCode(CheckCodeBody(email.trim(), EmailLinkKind.Reset.otpType, code)) }.map { }
 
-    /** Sets the new password, then signs in with it ("You'll be signed in on this phone afterwards"). */
+    /** Sets the new password, then signs in with it. */
     suspend fun resetPassword(email: String, code: String, password: String): AuthResult<Unit> =
         when (val reset = call { betterAuth.resetPassword(ResetPasswordBody(email.trim(), code, password)) }) {
             is AuthResult.Failed -> reset

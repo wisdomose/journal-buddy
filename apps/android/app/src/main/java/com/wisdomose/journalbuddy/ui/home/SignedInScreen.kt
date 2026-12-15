@@ -69,7 +69,7 @@ fun SignedInScreen(onAddPasskey: () -> Unit, onSignedOut: () -> Unit) {
     AuthPage(footer = { SecondaryButton(stringResource(R.string.home_sign_out), onClick = { vm.signOut(onSignedOut) }) }) {
         Wordmark()
         Gap(48.dp)
-        ScreenTitle(stringResource(R.string.home_title), stringResource(R.string.home_sub))
+        ScreenTitle(stringResource(R.string.home_title), null)
         Gap(28.dp)
         ProblemBanner(vm.problem)
         Panel {

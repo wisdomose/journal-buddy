@@ -1,5 +1,6 @@
 package com.wisdomose.journalbuddy.ui.auth
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +25,7 @@ import com.wisdomose.journalbuddy.data.auth.AuthResult
 import com.wisdomose.journalbuddy.ui.Forms
 import com.wisdomose.journalbuddy.ui.components.AuthPage
 import com.wisdomose.journalbuddy.ui.components.BackRow
-import com.wisdomose.journalbuddy.ui.components.Banner
+import com.wisdomose.journalbuddy.ui.components.BannerContent
 import com.wisdomose.journalbuddy.ui.components.BannerKind
 import com.wisdomose.journalbuddy.ui.components.CODE_LENGTH
 import com.wisdomose.journalbuddy.ui.components.CodeInput
@@ -37,10 +38,13 @@ import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.LabeledField
 import com.wisdomose.journalbuddy.ui.components.LinkNote
 import com.wisdomose.journalbuddy.ui.components.PrimaryButton
+import com.wisdomose.journalbuddy.ui.components.Reveal
+import com.wisdomose.journalbuddy.ui.components.RevealBanner
 import com.wisdomose.journalbuddy.ui.components.RuleRow
 import com.wisdomose.journalbuddy.ui.components.ScreenTitle
 import com.wisdomose.journalbuddy.ui.containerViewModel
 import com.wisdomose.journalbuddy.ui.secondsUntil
+import com.wisdomose.journalbuddy.ui.theme.JbMotion
 import kotlinx.coroutines.launch
 
 // ---- Forgot password ----
@@ -71,7 +75,7 @@ fun ForgotPasswordScreen(initialEmail: String, onBack: () -> Unit, onSent: (Stri
     AuthPage(footer = { FooterLink(stringResource(R.string.forgot_remembered), stringResource(R.string.forgot_sign_in), onSignIn) }) {
         BackRow(onBack)
         Gap(20.dp)
-        ScreenTitle(stringResource(R.string.forgot_title), stringResource(R.string.forgot_sub))
+        ScreenTitle(stringResource(R.string.forgot_title), null)
         Gap(28.dp)
         ProblemBanner(vm.failed)
         LabeledField(
@@ -131,16 +135,19 @@ fun ForgotSentScreen(email: String, onBack: () -> Unit, onChangeEmail: () -> Uni
         Gap(20.dp)
         ScreenTitle(stringResource(R.string.verify_title), stringResource(R.string.forgot_sent_sub, email))
         Gap(28.dp)
-        if (vm.problem == AuthError.CodeExpired) {
-            Banner(BannerKind.Warn, JbIcons.clockAlert, stringResource(R.string.verify_expired_title), stringResource(R.string.verify_expired_body))
-            Gap(16.dp)
-        } else if (!codeProblem) ProblemBanner(vm.problem)
+        RevealBanner(
+            when {
+                vm.problem == AuthError.CodeExpired ->
+                    BannerContent(BannerKind.Warn, JbIcons.clockAlert, stringResource(R.string.verify_expired_title))
+                codeProblem -> null
+                else -> problemBannerContent(vm.problem)
+            },
+        )
         CodeInput(vm.code, vm::onCode, state = if (codeProblem) CodeState.Error else CodeState.Normal, enabled = !vm.checking)
         Gap(14.dp)
-        when (vm.problem) {
-            AuthError.WrongCode -> { InlineMessage(stringResource(R.string.verify_wrong_code)); Gap(14.dp) }
-            AuthError.TooManyCodeAttempts -> { InlineMessage(stringResource(R.string.verify_too_many)); Gap(14.dp) }
-            else -> Unit
+        Reveal(vm.problem?.takeIf { it == AuthError.WrongCode || it == AuthError.TooManyCodeAttempts }) {
+            InlineMessage(stringResource(if (it == AuthError.WrongCode) R.string.verify_wrong_code else R.string.verify_too_many))
+            Gap(14.dp)
         }
         PrimaryButton(
             stringResource(R.string.continue_),
@@ -149,7 +156,7 @@ fun ForgotSentScreen(email: String, onBack: () -> Unit, onChangeEmail: () -> Uni
             onClick = { vm.next(email, onCodeAccepted) },
         )
         Gap(14.dp)
-        LinkNote(stringResource(R.string.forgot_sent_link_note))
+        LinkNote(stringResource(R.string.email_link_note))
         Gap(18.dp)
         ResendRow(
             lead = stringResource(R.string.verify_didnt_get),
@@ -189,15 +196,24 @@ class SetNewPasswordViewModel(private val auth: AuthRepository) : ViewModel() {
 @Composable
 fun SetNewPasswordScreen(email: String, code: String, onBack: () -> Unit, onDone: () -> Unit) {
     val vm = containerViewModel(key = "reset:$email:$code") { SetNewPasswordViewModel(it.auth) }
+    // The form turning into "Password changed" replaces the whole screen, so it fades through.
+    AnimatedContent(vm.done, transitionSpec = { JbMotion.fadeThrough() }, label = "password saved") { done ->
+        if (done) SetNewPasswordDone(onDone) else SetNewPasswordForm(vm, email, code, onBack)
+    }
+}
+
+@Composable
+private fun SetNewPasswordDone(onDone: () -> Unit) {
     AuthPage {
-        if (vm.done) {
-            ScreenTitle(stringResource(R.string.new_password_done_title), stringResource(R.string.new_password_done_sub))
-            Gap(28.dp)
-            Banner(BannerKind.Ok, JbIcons.circleCheck, stringResource(R.string.new_password_saved))
-            Gap(16.dp)
-            PrimaryButton(stringResource(R.string.new_password_go), icon = JbIcons.arrowRight, onClick = onDone)
-            return@AuthPage
-        }
+        ScreenTitle(stringResource(R.string.new_password_done_title), null)
+        Gap(28.dp)
+        PrimaryButton(stringResource(R.string.continue_), icon = JbIcons.arrowRight, onClick = onDone)
+    }
+}
+
+@Composable
+private fun SetNewPasswordForm(vm: SetNewPasswordViewModel, email: String, code: String, onBack: () -> Unit) {
+    AuthPage {
         BackRow(onBack)
         Gap(20.dp)
         ScreenTitle(stringResource(R.string.new_password_title), stringResource(R.string.new_password_sub, email))
@@ -229,12 +245,12 @@ fun SetNewPasswordScreen(email: String, code: String, onBack: () -> Unit, onDone
 
 /** The banner for a failure that isn't about a field: offline, too many requests, anything else. */
 @Composable
-internal fun ProblemBanner(error: AuthError?) {
-    when (error) {
-        null -> return
-        AuthError.Offline -> Banner(BannerKind.Info, JbIcons.wifiOff, stringResource(R.string.sign_in_offline_title), stringResource(R.string.sign_in_offline_body))
-        is AuthError.RateLimited -> Banner(BannerKind.Warn, JbIcons.timer, stringResource(R.string.sign_in_too_many_title))
-        else -> Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title), stringResource(R.string.error_generic_body))
-    }
-    Gap(16.dp)
+internal fun ProblemBanner(error: AuthError?) = RevealBanner(problemBannerContent(error))
+
+@Composable
+internal fun problemBannerContent(error: AuthError?): BannerContent? = when (error) {
+    null -> null
+    AuthError.Offline -> BannerContent(BannerKind.Info, JbIcons.wifiOff, stringResource(R.string.sign_in_offline_title))
+    is AuthError.RateLimited -> BannerContent(BannerKind.Warn, JbIcons.timer, stringResource(R.string.sign_in_too_many_title))
+    else -> BannerContent(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title))
 }

@@ -1,12 +1,11 @@
 package com.wisdomose.journalbuddy.ui.auth
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -15,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +37,7 @@ import com.wisdomose.journalbuddy.ui.components.SecondaryButton
 import com.wisdomose.journalbuddy.ui.components.Wordmark
 import com.wisdomose.journalbuddy.ui.containerViewModel
 import com.wisdomose.journalbuddy.ui.theme.JbColors
+import com.wisdomose.journalbuddy.ui.theme.JbMotion
 import com.wisdomose.journalbuddy.ui.theme.JbShapes
 import com.wisdomose.journalbuddy.ui.theme.JbType
 import kotlinx.coroutines.launch
@@ -84,29 +83,32 @@ class EmailLinkViewModel(private val auth: AuthRepository) : ViewModel() {
 fun EmailLinkScreen(link: EmailLink, onValid: () -> Unit, onResent: () -> Unit, onSignIn: () -> Unit) {
     val vm = containerViewModel(key = "link:${link.kind}:${link.email}:${link.code}") { EmailLinkViewModel(it.auth) }
     LaunchedEffect(link) { vm.check(link, onValid) }
-    when (vm.state) {
-        LinkScreenState.Checking, LinkScreenState.Offline -> CenteredPage {
-            if (vm.state == LinkScreenState.Checking) {
-                CenteredStatus(JbIcons.loaderCircle, JbColors.text, JbColors.tint, stringResource(R.string.link_checking_title), stringResource(R.string.link_checking_sub), circle = 64.dp, spinning = true)
-            } else {
-                CenteredStatus(JbIcons.wifiOff, JbColors.text, JbColors.tint, stringResource(R.string.sign_in_offline_title), stringResource(R.string.sign_in_offline_body), circle = 64.dp)
-                Gap(24.dp)
-                PrimaryButton(stringResource(R.string.passkey_try_again), onClick = { vm.check(link, onValid) })
+    // Each state is the whole screen, so a change fades through, like a screen change.
+    AnimatedContent(vm.state, transitionSpec = { JbMotion.fadeThrough() }, label = "link state") { state ->
+        when (state) {
+            LinkScreenState.Checking, LinkScreenState.Offline -> CenteredPage {
+                if (state == LinkScreenState.Checking) {
+                    CenteredStatus(JbIcons.loaderCircle, JbColors.text, JbColors.tint, stringResource(R.string.link_checking_title), null, circle = 64.dp, spinning = true)
+                } else {
+                    CenteredStatus(JbIcons.wifiOff, JbColors.text, JbColors.tint, stringResource(R.string.sign_in_offline_title), null, circle = 64.dp)
+                    Gap(24.dp)
+                    PrimaryButton(stringResource(R.string.passkey_try_again), onClick = { vm.check(link, onValid) })
+                }
             }
-        }
-        LinkScreenState.Expired -> CenteredPage(actions = {
-            PrimaryButton(stringResource(R.string.link_send_new_one), busy = vm.resending, onClick = { vm.resend(link, onResent) })
-            Gap(10.dp)
-            SecondaryButton(stringResource(R.string.link_back_to_sign_in), onClick = onSignIn)
-        }) {
-            CenteredStatus(JbIcons.clockAlert, JbColors.warnInk, JbColors.warnBg, stringResource(R.string.link_expired_title), stringResource(R.string.link_expired_sub, link.email), circle = 64.dp)
-        }
-        LinkScreenState.Used -> CenteredPage(actions = {
-            PrimaryButton(stringResource(R.string.link_sign_in), onClick = onSignIn)
-            Gap(10.dp)
-            SecondaryButton(stringResource(R.string.link_send_new_link), onClick = { vm.resend(link, onResent) })
-        }) {
-            CenteredStatus(JbIcons.link2Off, JbColors.text, JbColors.tint, stringResource(R.string.link_used_title), stringResource(R.string.link_used_sub), circle = 64.dp)
+            LinkScreenState.Expired -> CenteredPage(actions = {
+                PrimaryButton(stringResource(R.string.link_send_new_link), busy = vm.resending, onClick = { vm.resend(link, onResent) })
+                Gap(10.dp)
+                SecondaryButton(stringResource(R.string.link_back_to_sign_in), onClick = onSignIn)
+            }) {
+                CenteredStatus(JbIcons.clockAlert, JbColors.warnInk, JbColors.warnBg, stringResource(R.string.link_expired_title), null, circle = 64.dp)
+            }
+            LinkScreenState.Used -> CenteredPage(actions = {
+                PrimaryButton(stringResource(R.string.link_sign_in), onClick = onSignIn)
+                Gap(10.dp)
+                SecondaryButton(stringResource(R.string.link_send_new_link), onClick = { vm.resend(link, onResent) })
+            }) {
+                CenteredStatus(JbIcons.link2Off, JbColors.text, JbColors.tint, stringResource(R.string.link_used_title), null, circle = 64.dp)
+            }
         }
     }
 }
@@ -131,39 +133,30 @@ class AddPasskeyViewModel(private val passkeys: PasskeyManager) : ViewModel() {
 fun AddPasskeyScreen(onFinished: () -> Unit) {
     val vm = containerViewModel { AddPasskeyViewModel(it.passkeys) }
     val activity = LocalActivity.current
-    when (vm.state) {
-        AddPasskeyState.Offer, AddPasskeyState.Adding -> CenteredPage(actions = {
-            PrimaryButton(stringResource(R.string.passkey_add_button), icon = JbIcons.keyRound, busy = vm.state == AddPasskeyState.Adding, onClick = { activity?.let(vm::add) })
-            Gap(10.dp)
-            SecondaryButton(stringResource(R.string.passkey_not_now), onClick = onFinished, bordered = false)
-        }) {
-            CenteredStatus(JbIcons.fingerprint, JbColors.text, JbColors.tint, stringResource(R.string.passkey_add_title), stringResource(R.string.passkey_add_sub)) {
-                Column(Modifier.width(320.dp).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Point(JbIcons.shieldCheck, stringResource(R.string.passkey_point_phishing))
-                    Point(JbIcons.smartphone, stringResource(R.string.passkey_point_synced))
-                }
+    // Offer and Adding are one screen (the button shows the spinner); Added and Failed replace it, fading through.
+    val page = if (vm.state == AddPasskeyState.Adding) AddPasskeyState.Offer else vm.state
+    AnimatedContent(page, transitionSpec = { JbMotion.fadeThrough() }, label = "passkey state") { state ->
+        when (state) {
+            AddPasskeyState.Offer, AddPasskeyState.Adding -> CenteredPage(actions = {
+                PrimaryButton(stringResource(R.string.passkey_add_button), icon = JbIcons.keyRound, busy = vm.state == AddPasskeyState.Adding, onClick = { activity?.let(vm::add) })
+                Gap(10.dp)
+                SecondaryButton(stringResource(R.string.passkey_not_now), onClick = onFinished, bordered = false)
+            }) {
+                CenteredStatus(JbIcons.fingerprint, JbColors.text, JbColors.tint, stringResource(R.string.passkey_add_title), stringResource(R.string.passkey_add_sub))
+            }
+            AddPasskeyState.Added -> CenteredPage(actions = {
+                PrimaryButton(stringResource(R.string.continue_), icon = JbIcons.arrowRight, onClick = onFinished)
+            }) {
+                CenteredStatus(JbIcons.circleCheck, JbColors.gain, JbColors.okBg, stringResource(R.string.passkey_added_title), null)
+            }
+            AddPasskeyState.Failed -> CenteredPage(actions = {
+                PrimaryButton(stringResource(R.string.passkey_try_again), onClick = { activity?.let(vm::add) })
+                Gap(10.dp)
+                SecondaryButton(stringResource(R.string.passkey_skip), onClick = onFinished, bordered = false)
+            }) {
+                CenteredStatus(JbIcons.keyRound, JbColors.loss, JbColors.errBg, stringResource(R.string.passkey_failed_title), null)
             }
         }
-        AddPasskeyState.Added -> CenteredPage(actions = {
-            PrimaryButton(stringResource(R.string.continue_), icon = JbIcons.arrowRight, onClick = onFinished)
-        }) {
-            CenteredStatus(JbIcons.circleCheck, JbColors.gain, JbColors.okBg, stringResource(R.string.passkey_added_title), stringResource(R.string.passkey_added_sub))
-        }
-        AddPasskeyState.Failed -> CenteredPage(actions = {
-            PrimaryButton(stringResource(R.string.passkey_try_again), onClick = { activity?.let(vm::add) })
-            Gap(10.dp)
-            SecondaryButton(stringResource(R.string.passkey_skip), onClick = onFinished, bordered = false)
-        }) {
-            CenteredStatus(JbIcons.keyRound, JbColors.loss, JbColors.errBg, stringResource(R.string.passkey_failed_title), stringResource(R.string.passkey_failed_sub))
-        }
-    }
-}
-
-@Composable
-private fun Point(icon: Int, text: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        LucideIcon(icon, JbColors.sub, 16.dp)
-        Text(text, style = JbType.note)
     }
 }
 
@@ -203,10 +196,7 @@ fun SessionEndedScreen(unsyncedTrades: Int, onSignedIn: () -> Unit, onUseEmail: 
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     LucideIcon(JbIcons.cloudUpload, JbColors.gain, 18.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(pluralStringResource(R.plurals.session_ended_waiting, unsyncedTrades, unsyncedTrades), style = JbType.bannerTitle.copy(color = JbColors.gain))
-                        Text(stringResource(R.string.session_ended_waiting_body), style = JbType.bannerBody)
-                    }
+                    Text(pluralStringResource(R.plurals.session_ended_waiting, unsyncedTrades, unsyncedTrades), style = JbType.bannerTitle.copy(color = JbColors.gain))
                 }
             }
         }

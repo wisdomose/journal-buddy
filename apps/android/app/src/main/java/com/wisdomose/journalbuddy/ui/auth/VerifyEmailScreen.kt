@@ -1,5 +1,6 @@
 package com.wisdomose.journalbuddy.ui.auth
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -25,7 +26,7 @@ import com.wisdomose.journalbuddy.data.auth.AuthResult
 import com.wisdomose.journalbuddy.ui.Forms
 import com.wisdomose.journalbuddy.ui.components.AuthPage
 import com.wisdomose.journalbuddy.ui.components.BackRow
-import com.wisdomose.journalbuddy.ui.components.Banner
+import com.wisdomose.journalbuddy.ui.components.BannerContent
 import com.wisdomose.journalbuddy.ui.components.BannerKind
 import com.wisdomose.journalbuddy.ui.components.CODE_LENGTH
 import com.wisdomose.journalbuddy.ui.components.CodeInput
@@ -36,10 +37,13 @@ import com.wisdomose.journalbuddy.ui.components.InlineMessage
 import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.LinkNote
 import com.wisdomose.journalbuddy.ui.components.PrimaryButton
+import com.wisdomose.journalbuddy.ui.components.Reveal
+import com.wisdomose.journalbuddy.ui.components.RevealBanner
 import com.wisdomose.journalbuddy.ui.components.ScreenTitle
 import com.wisdomose.journalbuddy.ui.containerViewModel
 import com.wisdomose.journalbuddy.ui.secondsUntil
 import com.wisdomose.journalbuddy.ui.theme.JbColors
+import com.wisdomose.journalbuddy.ui.theme.JbMotion
 import com.wisdomose.journalbuddy.ui.theme.JbType
 import kotlinx.coroutines.launch
 
@@ -101,59 +105,66 @@ fun VerifyEmailScreen(
     val vm = containerViewModel(key = "verify:$email") { VerifyEmailViewModel(it.auth) }
     LaunchedEffect(prefilledCode) { if (prefilledCode != null && vm.code.isEmpty()) vm.onCode(email, prefilledCode) }
     LaunchedEffect(vm.resendAt) { secondsUntil(vm.resendAt).collect { vm.resendIn = it } }
-    val verified = vm.state == VerifyState.Verified
+    // Confirmed replaces the whole screen (title, code, actions), so it fades through like a screen change.
+    AnimatedContent(vm.state == VerifyState.Verified, transitionSpec = { JbMotion.fadeThrough() }, label = "verified") { verified ->
+        if (verified) VerifiedPage(vm, onBack, onVerified) else EnterCodePage(vm, email, onBack, onChangeEmail)
+    }
+}
 
-    AuthPage(footer = {
-        if (!verified) FooterLink(stringResource(R.string.verify_wrong_address), stringResource(R.string.verify_change_email), onChangeEmail)
-    }) {
+@Composable
+private fun VerifiedPage(vm: VerifyEmailViewModel, onBack: () -> Unit, onVerified: (offerPasskey: Boolean) -> Unit) {
+    AuthPage {
         BackRow(onBack)
         Gap(20.dp)
-        if (verified) ScreenTitle(stringResource(R.string.verified_title), stringResource(R.string.verified_sub, email))
-        else ScreenTitle(stringResource(R.string.verify_title), stringResource(R.string.verify_sub, email))
+        ScreenTitle(stringResource(R.string.verified_title), null)
         Gap(28.dp)
-        if (vm.state == VerifyState.Expired) {
-            Banner(BannerKind.Warn, JbIcons.clockAlert, stringResource(R.string.verify_expired_title), stringResource(R.string.verify_expired_body))
-            Gap(16.dp)
-        }
-        if (vm.state == VerifyState.Error) {
-            Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title), stringResource(R.string.error_generic_body))
-            Gap(16.dp)
-        }
+        CodeInput(code = vm.code, onCodeChange = {}, state = CodeState.Success, enabled = false, autoFocus = false)
+        Gap(14.dp)
+        InlineMessage(stringResource(R.string.verified_msg), JbColors.gain, JbIcons.circleCheck)
+        Gap(14.dp)
+        PrimaryButton(stringResource(R.string.continue_), icon = JbIcons.arrowRight, onClick = { onVerified(vm.offerPasskey) })
+    }
+}
+
+@Composable
+private fun EnterCodePage(vm: VerifyEmailViewModel, email: String, onBack: () -> Unit, onChangeEmail: () -> Unit) {
+    AuthPage(footer = { FooterLink(stringResource(R.string.verify_wrong_address), stringResource(R.string.verify_change_email), onChangeEmail) }) {
+        BackRow(onBack)
+        Gap(20.dp)
+        ScreenTitle(stringResource(R.string.verify_title), stringResource(R.string.verify_sub, email))
+        Gap(28.dp)
+        RevealBanner(
+            when (vm.state) {
+                VerifyState.Expired -> BannerContent(BannerKind.Warn, JbIcons.clockAlert, stringResource(R.string.verify_expired_title))
+                VerifyState.Error -> BannerContent(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title))
+                else -> null
+            },
+        )
         CodeInput(
             code = vm.code,
             onCodeChange = { vm.onCode(email, it) },
-            state = when (vm.state) {
-                VerifyState.WrongCode, VerifyState.TooManyTries -> CodeState.Error
-                VerifyState.Verified -> CodeState.Success
-                else -> CodeState.Normal
-            },
-            enabled = !verified && vm.state != VerifyState.Checking,
+            state = if (vm.state == VerifyState.WrongCode || vm.state == VerifyState.TooManyTries) CodeState.Error else CodeState.Normal,
+            enabled = vm.state != VerifyState.Checking,
         )
         Gap(14.dp)
-        when (vm.state) {
-            VerifyState.WrongCode -> { InlineMessage(stringResource(R.string.verify_wrong_code)); Gap(14.dp) }
-            VerifyState.TooManyTries -> { InlineMessage(stringResource(R.string.verify_too_many)); Gap(14.dp) }
-            VerifyState.Verified -> { InlineMessage(stringResource(R.string.verified_msg), JbColors.gain, JbIcons.circleCheck); Gap(14.dp) }
-            else -> Unit
+        Reveal(vm.state.takeIf { it == VerifyState.WrongCode || it == VerifyState.TooManyTries }) {
+            InlineMessage(stringResource(if (it == VerifyState.WrongCode) R.string.verify_wrong_code else R.string.verify_too_many))
+            Gap(14.dp)
         }
-        when {
-            verified -> PrimaryButton(stringResource(R.string.continue_), icon = JbIcons.arrowRight, onClick = { onVerified(vm.offerPasskey) })
-            vm.state == VerifyState.Expired || vm.state == VerifyState.TooManyTries -> {
-                PrimaryButton(stringResource(R.string.verify_send_new), onClick = { vm.resend(email) })
-                Gap(14.dp)
-                LinkNote(stringResource(R.string.verify_link_note))
-            }
-            else -> {
-                LinkNote(stringResource(R.string.verify_link_note))
-                Gap(18.dp)
-                ResendRow(
-                    lead = stringResource(R.string.verify_didnt_get),
-                    waiting = stringResource(R.string.verify_resend_in, Forms.countdown(vm.resendIn)),
-                    ready = stringResource(R.string.verify_resend),
-                    secondsLeft = vm.resendIn,
-                    onResend = { vm.resend(email) },
-                )
-            }
+        if (vm.state == VerifyState.Expired || vm.state == VerifyState.TooManyTries) {
+            PrimaryButton(stringResource(R.string.verify_send_new), onClick = { vm.resend(email) })
+            Gap(14.dp)
+            LinkNote(stringResource(R.string.email_link_note))
+        } else {
+            LinkNote(stringResource(R.string.email_link_note))
+            Gap(18.dp)
+            ResendRow(
+                lead = stringResource(R.string.verify_didnt_get),
+                waiting = stringResource(R.string.verify_resend_in, Forms.countdown(vm.resendIn)),
+                ready = stringResource(R.string.verify_resend),
+                secondsLeft = vm.resendIn,
+                onResend = { vm.resend(email) },
+            )
         }
     }
 }

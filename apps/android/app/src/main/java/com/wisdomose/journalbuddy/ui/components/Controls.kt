@@ -1,6 +1,7 @@
 package com.wisdomose.journalbuddy.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wisdomose.journalbuddy.R
 import com.wisdomose.journalbuddy.ui.theme.JbColors
+import com.wisdomose.journalbuddy.ui.theme.JbMotion
 import com.wisdomose.journalbuddy.ui.theme.JbShapes
 import com.wisdomose.journalbuddy.ui.theme.JbType
 
@@ -93,7 +96,16 @@ fun Spinner(tint: Color, size: Dp) {
     LucideIcon(JbIcons.loaderCircle, tint, size, modifier = Modifier.rotate(angle))
 }
 
-/** Black, full-width, radius 12: the main action. Disabled shows at 40% like the frames. */
+/**
+ * Size of a button's icon or busy spinner. A label-only button's content is held to the same height,
+ * so swapping "Sign in" for the busy "Signing in…" (another button, with a spinner) moves nothing.
+ */
+private val BUTTON_ICON = 17.dp
+
+/**
+ * Black, full-width, radius 12: the main action. Disabled shows at 40% like the frames. [busy] puts a
+ * spinner in front of the label, in the icon's place when there is one; the button keeps its size.
+ */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -115,8 +127,8 @@ fun PrimaryButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            busy -> Spinner(JbColors.onBlack, 17.dp)
-            icon != null -> LucideIcon(icon, JbColors.onBlack)
+            busy -> Spinner(JbColors.onBlack, BUTTON_ICON)
+            icon != null -> LucideIcon(icon, JbColors.onBlack, BUTTON_ICON)
         }
         Text(text, style = JbType.button.copy(color = JbColors.onBlack))
     }
@@ -138,7 +150,8 @@ fun SecondaryButton(
             .background(JbColors.app, JbShapes.button)
             .then(if (bordered) Modifier.border(1.dp, JbColors.border, JbShapes.button) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 14.dp)
+            .heightIn(min = BUTTON_ICON),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = JbType.button)
@@ -227,8 +240,8 @@ fun LabeledField(
     }
     val textStyle = JbType.input.copy(color = if (enabled) JbColors.text else JbColors.sub)
     val fieldModifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
-    Column(modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = JbType.label.copy(color = if (highlightError) JbColors.loss else JbColors.sub))
             trailingLabel?.invoke()
         }
@@ -259,11 +272,44 @@ fun LabeledField(
                 decorator = decorator,
             )
         }
-        if (error != null) InlineMessage(error)
+        // Its 6dp gap opens with it, so nothing below moves before the message does.
+        Reveal(error) {
+            Gap(6.dp)
+            InlineMessage(it)
+        }
     }
 }
 
 enum class BannerKind { Error, Warn, Info, Ok }
+
+/** What a [Banner] says, so a screen can name the banner it wants and [RevealBanner] can hold it while it closes. */
+data class BannerContent(val kind: BannerKind, @DrawableRes val icon: Int, val title: String, val body: String? = null)
+
+/**
+ * Shows [value] through [content] when it is not null, opening and closing it in place with
+ * [JbMotion.revealIn] and [JbMotion.revealOut]: banners and error lines, which would otherwise push
+ * everything under them down in one frame. While closing it keeps drawing the last value it had, so
+ * the message doesn't go blank on its way out. Put a gap that belongs to the content inside it.
+ */
+@Composable
+fun <T : Any> Reveal(value: T?, content: @Composable (T) -> Unit) {
+    val held = remember { arrayOfNulls<Any>(1) }
+    if (value != null) held[0] = value
+    @Suppress("UNCHECKED_CAST")
+    val shown = (value ?: held[0]) as T?
+    AnimatedVisibility(visible = value != null, enter = JbMotion.revealIn, exit = JbMotion.revealOut) {
+        if (shown != null) Column(Modifier.fillMaxWidth()) { content(shown) }
+    }
+}
+
+/** The banner above a form, with the 16dp under it, opening and closing in place; null shows none. */
+@Composable
+fun RevealBanner(content: BannerContent?) {
+    Reveal(content) {
+        Banner(it.kind, it.icon, it.title, it.body)
+        Gap(16.dp)
+    }
+}
 
 @Composable
 fun Banner(kind: BannerKind, @DrawableRes icon: Int, title: String, body: String? = null, modifier: Modifier = Modifier) {
@@ -321,7 +367,7 @@ fun CenteredStatus(
     iconTint: Color,
     iconBackground: Color,
     title: String,
-    sub: String,
+    sub: String?,
     circle: Dp = 72.dp,
     spinning: Boolean = false,
     extra: (@Composable () -> Unit)? = null,
@@ -331,7 +377,7 @@ fun CenteredStatus(
             if (spinning) Spinner(iconTint, circle * 0.44f) else LucideIcon(icon, iconTint, circle * 0.44f)
         }
         Text(title, style = JbType.statusTitle, textAlign = TextAlign.Center, modifier = Modifier.width(330.dp))
-        Text(sub, style = JbType.body, textAlign = TextAlign.Center, modifier = Modifier.width(320.dp))
+        if (sub != null) Text(sub, style = JbType.body, textAlign = TextAlign.Center, modifier = Modifier.width(320.dp))
         extra?.invoke()
     }
 }

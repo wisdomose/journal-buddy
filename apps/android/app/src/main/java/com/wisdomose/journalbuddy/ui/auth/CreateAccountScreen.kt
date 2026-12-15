@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,7 +21,7 @@ import com.wisdomose.journalbuddy.data.auth.AuthResult
 import com.wisdomose.journalbuddy.ui.Forms
 import com.wisdomose.journalbuddy.ui.components.AuthPage
 import com.wisdomose.journalbuddy.ui.components.BackRow
-import com.wisdomose.journalbuddy.ui.components.Banner
+import com.wisdomose.journalbuddy.ui.components.BannerContent
 import com.wisdomose.journalbuddy.ui.components.BannerKind
 import com.wisdomose.journalbuddy.ui.components.FieldKind
 import com.wisdomose.journalbuddy.ui.components.FooterLink
@@ -31,10 +29,10 @@ import com.wisdomose.journalbuddy.ui.components.Gap
 import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.LabeledField
 import com.wisdomose.journalbuddy.ui.components.PrimaryButton
+import com.wisdomose.journalbuddy.ui.components.RevealBanner
 import com.wisdomose.journalbuddy.ui.components.RuleRow
 import com.wisdomose.journalbuddy.ui.components.ScreenTitle
 import com.wisdomose.journalbuddy.ui.containerViewModel
-import com.wisdomose.journalbuddy.ui.theme.JbType
 import kotlinx.coroutines.launch
 
 enum class CreateProblem { None, InvalidEmail, TooShort, EmailInUse, Offline, Error }
@@ -80,17 +78,19 @@ fun CreateAccountScreen(onBack: () -> Unit, onCreated: (email: String) -> Unit, 
     AuthPage(footer = { FooterLink(stringResource(R.string.create_have_account), stringResource(R.string.create_sign_in), onSignIn) }) {
         BackRow(onBack)
         Gap(20.dp)
-        ScreenTitle(stringResource(R.string.create_title), stringResource(R.string.create_sub))
+        ScreenTitle(stringResource(R.string.create_title), null)
         Gap(28.dp)
-        when (vm.problem) {
-            CreateProblem.EmailInUse ->
-                Banner(BannerKind.Error, JbIcons.userRoundX, stringResource(R.string.create_in_use_title), stringResource(R.string.create_in_use_body))
-            CreateProblem.Offline ->
-                Banner(BannerKind.Info, JbIcons.wifiOff, stringResource(R.string.sign_in_offline_title), stringResource(R.string.sign_in_offline_body))
-            CreateProblem.Error ->
-                Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title), stringResource(R.string.error_generic_body))
-            else -> null
-        }?.also { Gap(16.dp) }
+        RevealBanner(
+            when (vm.problem) {
+                CreateProblem.EmailInUse ->
+                    BannerContent(BannerKind.Error, JbIcons.userRoundX, stringResource(R.string.create_in_use_title))
+                CreateProblem.Offline ->
+                    BannerContent(BannerKind.Info, JbIcons.wifiOff, stringResource(R.string.sign_in_offline_title))
+                CreateProblem.Error ->
+                    BannerContent(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.error_generic_title))
+                else -> null
+            },
+        )
 
         LabeledField(stringResource(R.string.field_name), vm.name, { vm.name = it }, placeholder = stringResource(R.string.placeholder_name), enabled = !vm.creating)
         LabeledField(
@@ -118,7 +118,5 @@ fun CreateAccountScreen(onBack: () -> Unit, onCreated: (email: String) -> Unit, 
             enabled = !tooShort || Forms.passwordLongEnough(vm.password),
             onClick = { vm.create(onCreated) },
         )
-        Gap(14.dp)
-        Text(stringResource(R.string.create_next), style = JbType.small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
