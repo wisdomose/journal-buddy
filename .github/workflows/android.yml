@@ -74,8 +74,12 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "SHA-256|DN:"
 
+      # Uploaded as a plain .apk (not zipped) so the phone can install the download directly.
+      - name: Name the APK
+        run: cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/journal-buddy.apk"
+
       - uses: actions/upload-artifact@v7
         with:
-          name: journal-buddy-apk
-          path: apps/android/app/build/outputs/apk/release/app-release.apk
+          path: ${{ runner.temp }}/journal-buddy.apk
+          archive: false
           retention-days: 14

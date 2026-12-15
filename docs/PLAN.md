@@ -330,7 +330,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 - **Android:** unit tests (including `spec/calc-cases`) and a release APK.
 - **Code generation:** a drift check for `openapi.json` and the Kotlin client.
 - **Images:** on pushes to `main`, CI also publishes `ghcr.io/wisdomose/journal-buddy-api:latest` and `:<sha>`. Coolify can deploy that image or build `apps/api/Dockerfile` itself.
-- **APK:** CI signs the release APK with the release key from repository secrets (debug key without them), prints its certificate SHA-256, and uploads it as the `journal-buddy-apk` artifact for 14 days.
+- **APK:** CI signs the release APK with the release key from repository secrets (debug key without them), prints its certificate SHA-256, and uploads it unzipped as `journal-buddy.apk` for 14 days.
 
 ## 13. Milestones
 
