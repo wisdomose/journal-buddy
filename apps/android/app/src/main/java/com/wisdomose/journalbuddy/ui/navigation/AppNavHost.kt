@@ -19,6 +19,9 @@ import com.wisdomose.journalbuddy.ui.auth.VerifyEmailScreen
 import com.wisdomose.journalbuddy.ui.home.SignedInScreen
 import kotlinx.serialization.Serializable
 
+// Type-safe routes. Navigation looks an enum argument's class up by its fully-qualified name at
+// runtime, so every enum used here must carry androidx.annotation.@Keep or the minified release
+// crashes on launch (EmailLinkKind did). Strings, numbers and booleans need nothing.
 @Serializable data object SignInRoute
 @Serializable data object CreateAccountRoute
 @Serializable data class VerifyEmailRoute(val email: String, val code: String? = null)

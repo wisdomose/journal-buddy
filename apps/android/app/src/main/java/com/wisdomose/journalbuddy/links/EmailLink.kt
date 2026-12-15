@@ -1,9 +1,17 @@
 package com.wisdomose.journalbuddy.links
 
+import androidx.annotation.Keep
 import java.net.URI
 import java.net.URLDecoder
 
-/** The two emails with a code and a link (plan §4). `otpType` is Better Auth's email-OTP type. */
+/**
+ * The two emails with a code and a link (plan §4). `otpType` is Better Auth's email-OTP type.
+ *
+ * Kept by R8 because it is a navigation route argument (`EmailLinkRoute`): type-safe Navigation finds
+ * an enum argument's class at runtime by its fully-qualified name, so a renamed or unboxed enum
+ * crashes the release build on its first frame. Every enum used in a route needs `@Keep`.
+ */
+@Keep
 enum class EmailLinkKind(val wire: String, val otpType: String, val path: String) {
     Verify("verify", "email-verification", "/auth/verify"),
     Reset("reset", "forget-password", "/auth/reset"),

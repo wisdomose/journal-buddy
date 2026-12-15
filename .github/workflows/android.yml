@@ -78,6 +78,36 @@ jobs:
       - name: Name the APK
         run: cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/journal-buddy.apk"
 
+      # The APK is opened on an emulator before it is published: R8 problems (a class it renamed
+      # that something looks up by name) only show in the minified release, and once crashed it on
+      # its first frame. scripts/launch-check.sh says what is checked.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the APK on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: apps/android
+          script: ./scripts/launch-check.sh "${{ runner.temp }}/journal-buddy.apk" "${{ runner.temp }}/launch-check"
+
+      - name: Upload the launch check's logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: launch-check
+          path: ${{ runner.temp }}/launch-check/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Only reached when the launch check passed.
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/journal-buddy.apk
