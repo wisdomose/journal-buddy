@@ -16,12 +16,15 @@ jobs:
     permissions:
       actions: read
     steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: journal-buddy.apk
-          run-id: ${{ inputs.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: apk
+      # The APK is uploaded unzipped, which download-artifact can't unpack; fetch the file itself.
+      - name: Download the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir apk
+          id=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}/artifacts" -q '.artifacts[] | select(.name | endswith(".apk")) | .id' | head -1)
+          gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > apk/app.apk
+          ls -la apk
 
       - name: Enable KVM
         run: |
