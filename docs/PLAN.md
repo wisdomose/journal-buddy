@@ -1,39 +1,51 @@
 # Journal Buddy: build plan
 
 Status: agreed with the owner on 15 Dec 2026. No code has been written yet.
-This document is the source of truth for the build agent. Where it is silent, follow the conventions of
-the surrounding code and keep things simple. Do not change any decision listed under "Decisions"
-without asking the owner.
+This document is the source of truth for the build agent and the design agent. Where it is silent, follow
+the conventions of the surrounding code and keep things simple. Do not change any decision listed under
+"Decisions" without asking the owner. Open questions are listed in §14; ask the owner, don't guess.
 
 ## 1. What we are building
 
-Journal Buddy is a personal trading journal for forex/CFD and crypto/futures trading. It has three clients:
+Journal Buddy is a personal trading journal for forex/CFD and crypto/futures trading. It is a standalone
+product. It shares nothing with any other product.
 
-| Client | Tech | Notes |
+| Part | Tech | Notes |
 |---|---|---|
-| Desktop web + mobile web | TanStack Start (React) | One responsive app. Mobile web uses a top bar, a menu drawer and a floating "Log trade" button |
-| Android app | Kotlin, fully native | Built first. iOS is out of scope for now |
-| API | Rust | The only owner of journal data and the final authority on all calculations |
+| Android app | Kotlin + Jetpack Compose, fully native | The only client in v1. Every flow, including sign-in, password reset and reports, lives in the app |
+| API | TypeScript: NestJS on the Fastify adapter | The only owner of journal data and the final authority on all calculations |
 
-The designs are in `design/trading-journal.pen`, which opens in Lemon. The canvas is split into five labelled sections, top to bottom. Prototype links connect the screens, menus and sheets (preview with Ctrl+Enter).
+**Not in v1:** a website (desktop or mobile web) and iOS. The desktop and mobile-web frames stay in the design
+file for later and are not built now. The only web page in v1 is the account-deletion request page that
+Google Play requires (§4).
 
-- **Desktop screens:** `Journal — Sign in`, `Dashboard`, `Trade log`, `Trade detail`, `Folder: London session`, `Analytics`, `Calendar`, `Daily review`, `Playbook`, `Compare`, `Edit setup`, `Reports`, `Settings`
-- **Desktop overlays & menus:**
-  - `Overlay — Log trade` (default state) and four expanded states: `… · rules open`, `… · notes open`, `… · mood open`, `… · fees open`
-  - `Overlay — Search`
-  - Dropdowns: `Popover — Account switcher`, `Filter: Pair`, `Change risk`, `Setup & variant`, `Pick pair`, `Filter: Setup`, `Filter: Session`, `Filter: Result`, `Date range`, `Screenshot tag`, `Trade actions`, `Add to compare`
-  - `Dialog — Create folder`, `Import CSV`, `New report`, `Connect account`, `New variant`
+The designs are in `design/trading-journal.pen`, which opens in Lemon. The canvas is split into labelled
+sections. Prototype links connect the screens, menus and sheets (preview with Ctrl+Enter).
+
+**Built in v1:**
+
 - **Android app (`Mobile — …`):** Sign in, Dashboard, Trades, Log trade, Trade detail, Calendar, Daily review, Search, More, Analytics, Playbook, Setup: London breakout, Compare, Reports, Settings, Accounts, Folder: London session
-- **Phone option sheets (`Sheet — …`, shared by Android and mobile web):** Pick pair, Account, Setup & variant, Change risk, Filter trades, Date range, Screenshot tag, Edit limit, Trade actions, Add to compare, Time zone, Show results in, Session times
-- **Mobile web (`Web mobile — …`):** the same screens as Android in a browser frame, with the menu drawer (`Menu open`) instead of the tab bar and More screen. The Android Accounts screen is replaced by the account switcher in the top bar
+- **Phone option sheets (`Sheet — …`):** Pick pair, Account, Setup & variant, Change risk, Filter trades, Date range, Screenshot tag, Edit limit, Trade actions, Add to compare, Time zone, Show results in, Session times
+- **Android sign-in & account (`Mobile — …`):**
+  - Sign in, plus states: Signing in, Wrong password, Too many attempts, Offline, Passkey failed, No passkey
+  - Create account, plus states: Invalid email, Password too short, Email in use, Creating
+  - Verify email, plus states: Wrong code, Code expired, Verified
+  - Forgot password, Forgot password · Sent
+  - Set new password, plus states: Don't match, Too short, Done
+  - Email link: Checking, Expired, Already used
+  - Add passkey, plus states: Added, Couldn't add
+  - Session ended, Account & security, Sign out · Unsynced trades, Delete account · Confirm
+- **Emails:** `Email — Verify your email`, `Email — Reset your password`
 
-Ignore the `Mood board` frame. It holds rejected explorations.
+**Kept for later, not built in v1:** every `Journal — …`, `Overlay — …`, `Popover — …`, `Dialog — …` and
+`Web mobile — …` frame.
 
-All data in the designs is placeholder.
+All data in the designs is placeholder (names, balances, the selected time zone, session hours).
+Where a design disagrees with this plan, this plan wins; §15 lists the design changes still to come.
 
 ### Design system (from the .pen variables)
 
-- **Font:** Geist.
+- **Font:** Geist, bundled in the app. Every piece of text uses it.
 - **Neutrals:** canvas `#E6E6E6`, app `#FFFFFF`, rail `#F5F5F5`, tint `#F4F4F4`, tint2 `#EDEDED`, border `#E4E4E4`.
 - **Text:** `#111111`, sub `#5F5F5F`, dim `#6B6B6B`.
 - **Primary:** black `#0E0E0E` with white text.
@@ -41,14 +53,17 @@ All data in the designs is placeholder.
 - **Shapes and pattern:** radius 8 for controls and 12 for panels; light neutral panels with 1px borders.
 - **Brand:** the wordmark "Journal Buddy" in Geist 600. There is no logo icon, so don't add one.
 
+With one client, these values live in the Android Compose theme and nowhere else. If a website or iOS app is
+added later, move them to one tokens file that generates each platform's theme.
+
 ### UX rules the owner asked for
 
 - **Log trade has two levels.**
   - First level: pair, direction, entry, stop, target, setup, and a single risk line ("Risking 0.5% ($192) → 1.20 lots · 2.6R").
   - Everything else sits in collapsed rows: rules checklist, screenshots & notes, state of mind, fees/time/session.
 - **Playbook variants.** A setup can have variants (A · Base, B, C…), each changing a rule or two. Log trade picks setup and variant together. Playbook shows a per-variant results table, and testing variants show a sample-size goal ("6 of 20 trades").
-- **Compare.** Compare 2–4 setups or variants side by side: an equity-in-R line per item by trade number, a metrics table with the best value marked, plain findings, and the rules that differ. Frames: `Journal — Compare`, `Dialog — New variant`, `Popover — Setup & variant`.
-- **Multiple screenshots per trade.** Each has a timeframe tag (H4, M15, M1 exit…) and can be reordered and removed. Paste, drop and pick-several all work.
+- **Compare.** Compare 2–4 setups or variants side by side: an equity-in-R line per item by trade number, a metrics table with the best value marked, plain findings, and the rules that differ.
+- **Multiple screenshots per trade.** Each has a timeframe tag (H4, M15, M1 exit…) and can be reordered and removed. Picking several at once works.
 - **No AI-flavoured or generic visuals.** Follow the design file.
 
 ## 2. Decisions
@@ -56,135 +71,140 @@ All data in the designs is placeholder.
 | Area | Decision |
 |---|---|
 | Repo | One GitHub monorepo. CI on GitHub Actions |
-| Backend | Rust: Axum on Tokio |
-| Database | Postgres. SQLx with compile-time-checked queries and `sqlx migrate` migrations. Journal tables in schema `journal` |
-| Money and prices | `numeric` in Postgres, `rust_decimal` in Rust. Never floats |
-| Cache and jobs | Redis. Background jobs with `apalis` (Redis-backed) |
-| Web | TanStack Start, TanStack Query, Tailwind. Charts: lightweight-charts (candles), Recharts (stats) |
+| API | NestJS on `@nestjs/platform-fastify` (not Express), TypeScript |
+| Database | Postgres with Drizzle ORM and drizzle-kit migrations. Journal tables in schema `journal`, auth tables in schema `auth` |
+| Money and prices | `numeric` in Postgres. `decimal.js` in the API, `BigDecimal` on Android. Never floats |
+| Cache and jobs | Redis. Background jobs with BullMQ (`@nestjs/bullmq`) |
 | Android | Kotlin + Jetpack Compose. Room for local storage, WorkManager for the offline sync queue |
-| Auth | Better Auth (official, TypeScript), mounted inside the TanStack Start app. Plugins: email+password, passkey, bearer, JWT, plus `tanstackStartCookies` last. Auth tables in schema `auth`. The Rust API verifies Better Auth JWTs against the JWKS. It never reads auth tables |
-| Sign-in methods | Email + password, and passkeys. Password reset by email |
+| Auth | Better Auth inside the API (§4). The app uses Better Auth's bearer session token. No JWTs, no JWKS |
+| Sign-in methods | Email + password, and passkeys. Email verification and password reset each work by **both** a 6-digit code and a link that opens the app |
 | Email | Resend (sending domain `wisdomose.com`, which must be verified in Resend) |
 | Screenshots | Cloudflare R2 through presigned PUT and GET URLs |
 | FX rates | Frankfurter (`https://api.frankfurter.dev/v2/rates`), fetched by a daily job. No API key |
-| Calculations | Shared Rust crate `journal-core`. Clients compute previews locally (WASM on web, UniFFI on Android). The API recomputes on save, and its stored values are final |
-| Offline | The Android app has a full offline queue for creating and editing trades and uploading screenshots |
+| Calculations | The API's calculation module is final. Android keeps a small copy of the preview formulas only. One shared file of test cases keeps the two equal (§5) |
+| Offline | The app reads everything offline and can add new things. It never edits synced data offline (§9) |
 | Brokers | Not built in v1. The data model and UI keep a place for them. v1 has manual entry and CSV import |
-| Hosting | The owner's VPS with Docker Compose: Caddy, web, api, worker, Postgres, Redis |
+| Hosting | Coolify on the owner's server (§11). No Docker Compose stack, no Caddy |
 | Domain | `journal.wisdomose.com` |
 
 ### Versions checked on 15 Dec 2026 (use the current release of the same major line)
 
-- **Rust crates:** axum 0.8.9, tokio 1.54, sqlx 0.9.1, rust_decimal 1.43, apalis 1.4.0, redis 1.8.5, utoipa 6.0.0, uniffi 0.33.0, wasm-bindgen 0.2.130, jsonwebtoken 12.0.0 (supports EdDSA and JWK sets), aws-sdk-s3 1.166, uuid 1.29.
-- **Rust tools:** wasm-pack 0.15.1, cargo-ndk 4.1.2.
-- **npm packages:** @tanstack/react-start 1.170.1, @tanstack/react-query 5.108.7, @hey-api/openapi-ts 0.99.0, @openapitools/openapi-generator-cli 2.44.1, lightweight-charts 5.4.0.
+- **npm:** @nestjs/core and @nestjs/platform-fastify 12.7, @nestjs/swagger 12.1, @nestjs/bullmq 12.0, bullmq 6.7, better-auth and @better-auth/passkey 1.7, drizzle-orm 0.45, drizzle-kit 0.31, decimal.js 10.6, uuid 14, @aws-sdk/client-s3 3.x, resend 6.45.
+- **Android:** use the current stable Compose BOM, Room, WorkManager, Credential Manager and openapi-generator at M0, and record the versions here.
 
 ## 3. Repository layout
 
 ```
-journal/
+journal-buddy/
   apps/
-    web/            TanStack Start app + Better Auth (TypeScript)
-    api/            Rust Axum API (binary: api)
-    worker/         Rust apalis worker (binary: worker), or a second binary in apps/api
+    api/            NestJS (Fastify) API, Better Auth, BullMQ workers
     android/        Gradle project (Kotlin, Compose)
-  crates/
-    journal-core/   pure calculations, no IO; exposes Rust API + wasm-bindgen + UniFFI bindings
-    journal-db/     SQLx queries and models shared by api and worker (optional split)
-  packages/
-    api-client/     generated TypeScript client (@hey-api/openapi-ts) — generated, committed
-    core-wasm/      wasm-pack output of journal-core for the web — generated
+  spec/
+    calc-cases/     shared calculation test cases (JSON), read by both test suites (§5)
   openapi/
-    openapi.json    emitted by the API (utoipa) — committed; source for TS and Kotlin clients
-  deploy/
-    docker-compose.yml, Caddyfile, backup script
+    openapi.json    emitted by the API (@nestjs/swagger), committed; source for the Kotlin client
   design/
     trading-journal.pen
   docs/
     PLAN.md
-  justfile          cross-language tasks (see §10)
-  Cargo.toml        Cargo workspace
-  pnpm-workspace.yaml
+  package.json, pnpm-workspace.yaml
 ```
 
-## 4. Auth flow
+The BullMQ workers run in the API process at first. Split them into their own Coolify app only if they start
+to slow requests down.
 
-- **Better Auth** lives at `apps/web/src/routes/api/auth/$.ts`, the official TanStack Start integration.
-  - **Base URL:** `https://journal.wisdomose.com`.
-  - **Passkeys:** `rpID = journal.wisdomose.com`, `rpName = Journal Buddy`.
-  - **Allowed origins:** the web origin plus the Android app's origin (see the passkey spike).
-- **JWT plugin:** EdDSA (Ed25519, the default) and a 15-minute expiry. Keep the defaults for issuer and audience, which both equal the base URL. The subject is the user id.
-  - JWKS is served at `/api/auth/jwks`.
-- **Web:**
-  - The browser has a Better Auth cookie session.
-  - To call the Rust API, the web client gets a JWT from `/api/auth/token` (`authClient.token()`), caches it until shortly before it expires, and sends `Authorization: Bearer <jwt>`.
-  - Route protection uses `beforeLoad` with a pathless `_protected` layout, as in the Better Auth TanStack Start docs.
-- **Android:**
-  - Sign-in calls the Better Auth endpoints directly (`/api/auth/sign-in/email`; passkey sign-in, see the spike).
-  - Read the session token from the `set-auth-token` response header (bearer plugin) and store it in encrypted storage.
-  - Exchange it for a JWT at `/api/auth/token` using `Authorization: Bearer <session token>`, then call the Rust API with the JWT.
-  - On a 401 from the API, refresh the JWT once, then send the user to sign-in.
-- **Rust API:**
-  - Middleware fetches the JWKS at startup and caches it. It refetches when it sees an unknown `kid`, and refreshes hourly.
-  - It verifies the signature, `exp`, `iss` and `aud` with `jsonwebtoken`, then puts `user_id` (`sub`) into the request context.
-  - No database lookup for auth.
-- **Password reset:** Better Auth's `sendResetPassword` sends the email through Resend.
-- **Passkey spike (do this first in M0).** Prove that a native Android app can register and sign in with passkeys against Better Auth's passkey plugin.
-  - Use Android Credential Manager, with a Digital Asset Links file at `https://journal.wisdomose.com/.well-known/assetlinks.json` served by the web app.
+## 4. Auth (Better Auth inside the API)
+
+- **Where it runs:** Better Auth is mounted inside the Nest app on its Fastify instance, under `/api/auth/*`.
+  - Database: Better Auth's Drizzle adapter, tables in schema `auth`.
+  - Base URL: `https://journal.wisdomose.com`.
+  - Rate limiting: Better Auth's built-in limiter, stored in Redis (secondary storage), so it survives restarts.
+  - **To confirm at M0:** how Better Auth is wired into Nest on Fastify. `@thallesp/nestjs-better-auth` is the actively maintained Nest integration (2.8, updated Dec 2026), but whether it supports the Fastify adapter is not confirmed. If it doesn't, mount Better Auth's handler on the Fastify instance as in Better Auth's Fastify guide, and write a small Nest guard that reads the session. Report which one was used.
+- **Plugins:** email + password (email verification required), `emailOTP` (codes for verification and reset), `passkey`, `bearer`.
+- **Sessions on Android:**
+  - Sign-in calls `/api/auth/sign-in/email` (or the passkey endpoints).
+  - Read the session token from the `set-auth-token` response header, and store it encrypted with the Android Keystore.
+  - Send `Authorization: Bearer <token>` on every API call. The API checks the session directly; there is no token exchange.
+  - When the session has ended, show `Mobile — Session ended`. Trades logged offline are kept and sync after the next sign-in.
+  - Signing out with unsynced trades shows `Mobile — Sign out · Unsynced trades` first.
+- **Email verification and password reset** each send one email containing **both** a 6-digit code and a button with a link.
+  - Typing the code in the app works.
+  - Tapping the link opens the app through **Android App Links** (`https://journal.wisdomose.com/auth/verify?…` and `/auth/reset?…`). The app shows `Email link · Checking`, then the result (`Expired`, `Already used`, or the next step).
+  - If the link opens in a browser instead (app not installed, or links not verified), the API serves a plain page saying to open it on the phone with Journal Buddy installed, and shows the code to type in.
+  - "Forgot password · Sent" never reveals whether the email has an account.
+- **Digital Asset Links:** the API serves `https://journal.wisdomose.com/.well-known/assetlinks.json`. It is needed by both App Links and passkeys.
+- **Passkeys:** `rpID = journal.wisdomose.com`, `rpName = Journal Buddy`. After the first sign-in the app offers `Mobile — Add passkey`. `Account & security` lists passkeys (device, date added, remove) and can add one.
+- **Account deletion:**
+  - In the app: `Mobile — Delete account · Confirm` (type DELETE). Deletes the user, their trades, screenshots (including the R2 objects), setups and reviews.
+  - On the web: Google Play requires a web page where users can request deletion without the app (https://support.google.com/googleplay/android-developer/answer/13327111). The API serves `https://journal.wisdomose.com/delete-account`. It names Journal Buddy, explains what is deleted and how fast, and takes a request: the user enters their email, gets a code, and confirms. The link also goes in the Play Console Data safety form.
+- **Passkey spike (do this first in M0).** Prove that the native Android app can register and sign in with passkeys against Better Auth's passkey plugin.
+  - Use Android Credential Manager with the Digital Asset Links file above.
   - Better Auth's docs only cover Expo, not native Android. Two things need confirming:
-    1. Which origin the plugin receives from Android (the APK signing-key hash origin) and how to allow it.
+    1. Which origin the plugin receives from Android (the APK signing-key hash origin, `android:apk-key-hash:…`) and how to allow it.
     2. Which plugin endpoints return registration and authentication options for a non-browser client.
-  - If it can't be made to work cleanly, Android ships with email+password only and the owner is told. Don't fall back silently.
+  - If it can't be made to work cleanly, the app ships with email+password only and the owner is told. Don't fall back silently.
   - Android `minSdk 28` is assumed because Credential Manager passkeys need Android 9 or later. Confirm this in the spike.
 
-## 5. Calculations (`crates/journal-core`)
+## 5. Calculations
 
-This crate is pure, with no IO. All money values are `Decimal`. It exposes three ways in:
+### Where they live
 
-1. A plain Rust API, used by the API and the worker.
-2. `wasm-bindgen` exports, built with wasm-pack into `packages/core-wasm` for the web.
-3. UniFFI bindings for Kotlin, built with cargo-ndk for the Android ABIs.
+- **The API's calculation module** (`apps/api/src/calc/`) holds every formula below. It is pure TypeScript with no IO, uses `decimal.js`, and is the final authority. The API recomputes every derived field on create and update, and never trusts client values.
+- **Android keeps a copy of only the formulas its offline screens need:** position size, risk amount, planned R, pips, and realized R / gross / net P&L for a trade closed offline, plus session tagging. Rule breaks, analytics, Compare and reports are computed on the server only.
+- **One file of test cases, written once:** `spec/calc-cases/*.json`. Each case is inputs plus expected outputs. The API tests and the Android unit tests both read these files; neither side keeps its own expected values. Cover at least: FX majors, JPY pairs, XAUUSD, an index, crypto in USDT, longs and shorts, partial exits, lot rounding to the size step, a session boundary on each DST change day (London and New York), and trades at 23:59 and 00:01.
+- **Rounding and precision are written in the test files, not left to each language's defaults:** 28 significant digits for intermediate values; sizes always round **down** to `size_step`; money rounds half-even to 2 decimals for display and storage of P&L; R to 2 decimals. Both copies follow the file.
+- CI runs both suites on any change to `spec/calc-cases/`, the API calc module or the Android calc copy. Changing a formula means changing both copies and adding a case, in one pull request.
+- **Drift warning:** when a trade syncs, the app compares its preview values with the server's and logs any difference.
+- This is a deliberate exception to the "one copy of each fact" rule, chosen by the owner: the copy is small, the server overrides it, and the shared test file enforces it.
 
-Definitions (dir = +1 long, −1 short):
+### Definitions (dir = +1 long, −1 short)
 
 - `stop_distance = |entry − stop|`
 - `planned_r = dir × (target − entry) / stop_distance`
 - `realized_r = dir × (exit − entry) / stop_distance`. With partial exits, `exit` is the size-weighted average exit price. R ignores fees.
 - `risk_amount_account_ccy = stop_distance × size × contract_size × rate(quote → account_ccy)`
-- **Position sizing:** given `risk_pct` and account equity, `size = (equity × risk_pct) / (stop_distance × contract_size × rate)`, rounded down to the instrument's `size_step`.
+- **Equity** of an account = `starting_balance + Σ net_pnl of closed trades + Σ deposits − Σ withdrawals`.
+- **Risk per trade** is either a percentage of equity or a fixed amount in the account currency. It comes from the trade's setup (or its variant's override, §6). The user can change it for a single trade in `Sheet — Change risk` (Risk %, Risk $ or Lots).
+- **Position sizing:** `risk_money = equity × risk_pct` (or the fixed amount); `size = risk_money / (stop_distance × contract_size × rate)`, rounded down to the instrument's `size_step`.
 - `pips = price_move / pip_size`, as shown next to stop and target in the form.
 - `gross_pnl = dir × (exit − entry) × size × contract_size × rate`
 - `net_pnl = gross_pnl − commission + swap_or_funding`. For imported trades, the broker's own P&L wins if it is present.
-- **Session tagging:** based on the entry time, converted to the user's timezone (default `Europe/London`), using the user's configurable session windows. Defaults are Asia 00:00–07:00, London 07:00–12:00, Overlap 12:00–13:00, New York 13:00–17:00. Handle DST correctly.
-- **Rule breaches for a trade** are any of:
-  - an unchecked setup rule;
-  - risk % above the limit;
-  - a trade taken after the daily loss stop was hit;
-  - a trade beyond max trades per day;
-  - a trade within the cool-off after a loss.
+- **Trading day:** starts at midnight in the user's time zone setting.
+- **Sessions are built in and not editable.** Each is defined in its own city's time, so it moves correctly when that city changes its clocks, and is shown converted to the user's time zone:
+  - Asia: 09:00–18:00 Asia/Tokyo
+  - London: 08:00–17:00 Europe/London
+  - New York: 08:00–17:00 America/New_York
+  - Overlap: the time London and New York share
+  - A trade's session is the one containing its entry time. Where London and New York overlap, the session is Overlap. A trade outside every session has no session.
+  - These hours were proposed on 15 Dec; the owner confirms them at M1.
+- **Rule breaks.** A trade breaks the rules if any of these is true:
+  - one of its variant's effective rules is unchecked;
+  - its risk is above the setup's risk per trade (percentage or fixed amount, whichever the setup uses);
+  - it was opened after that setup's daily loss stop was hit that trading day. This counts whatever the trade's own result, breakeven included;
+  - it goes beyond max trades per day (counted by **opened** time);
+  - it was opened within the cool-off after a loss. A breakeven trade is not a loss.
 
-  Limits belong to the trade's setup (risk limits are per playbook setup, not account-wide). The variant's override wins where it sets one. Daily loss stop, max trades per day and cool-off count only that setup's trades in the same account on the same trading day (user's timezone). Trades with no setup have no limits to break.
+  Limits come from the trade's setup, and the variant's override wins where it sets one. Daily loss stop, max trades per day and cool-off count only that setup's trades in the same account on the same trading day. Trades with no setup have no limits to break.
 - **Rates:** use the latest Frankfurter rate on or before the trade date, and store the rate on the trade so results never change later. If the quote currency equals the account currency, the rate is 1. Treat USDT as USD.
-
-The API recomputes every derived field on create and update. Client values are previews only and are never trusted.
 
 Instrument specs (`pip_size`, `contract_size`, `size_step`, `price_precision`, base and quote currency) come from a seeded `instruments` table that the user can edit. Seed at least EURUSD, GBPUSD, USDJPY, GBPJPY, XAUUSD, NAS100, BTCUSDT, ETHUSDT and SOLUSDT, with conventional specs (for example FX contract 100,000 and pip 0.0001, or 0.01 for JPY pairs; XAUUSD contract 100 oz). Mark the seed values as needing the owner's broker check.
 
 ## 6. Data model (schema `journal`)
 
-All ids are UUIDv7. For trades and screenshots the client may generate them (offline). Timestamps are `timestamptz` in UTC. Every table has `user_id`, `created_at`, `updated_at`, and a `version int` for optimistic concurrency.
+All ids are UUIDv7 (`uuid` package on the API; the app generates its own for anything created offline). Timestamps are `timestamptz` in UTC. Every table has `user_id`, `created_at`, `updated_at`, and a `version int` for optimistic concurrency.
 
 | Table | Key columns |
 |---|---|
-| `trading_accounts` | name, broker, platform, account_currency, source (`manual`/`csv`/`bybit`/`binance`/`ctrader`/`mt4`/`mt5`), external_account_id, starting_equity, archived |
+| `trading_accounts` | name, broker, platform, account_currency, source (`manual`/`csv`/`bybit`/`binance`/`ctrader`/`mt4`/`mt5`), external_account_id, starting_balance, archived |
+| `account_transactions` | account_id, kind (`deposit`/`withdrawal`), amount, at, note. Feed into equity (§5) |
 | `instruments` | symbol, asset_class (`fx`/`metal`/`index`/`crypto`), base_ccy, quote_ccy, pip_size, contract_size, size_step, price_precision (user-scoped overrides allowed) |
 | `fx_rates` | date, base, quote, rate (global, written by the daily job) |
-| `setups` | name, description, sessions[], instruments[], archived, risk_per_trade_pct, daily_loss_stop_r, max_trades_per_day, cooloff_minutes (risk limits live here, per setup) |
+| `setups` | name, description, sessions[], instruments[], archived, risk_mode (`pct`/`amount`), risk_value, daily_loss_stop_r, max_trades_per_day, cooloff_minutes |
 | `setup_rules` | setup_id, kind (`entry`/`skip`), text, position (the Base variant's rules) |
-| `setup_variants` | setup_id, key (`A`, `B`, `C`…), name, parent_variant_id, status (`main`/`testing`/`retired`), decide_after_trades (default 20), optional risk-limit overrides (same four columns, null = use the setup's). Every setup has exactly one `main` variant, created with the setup as "A · Base" |
+| `setup_variants` | setup_id, key (`A`, `B`, `C`…), name, parent_variant_id, status (`main`/`testing`/`retired`), decide_after_trades (default 20), optional risk-limit overrides (same five columns, null = use the setup's). Every setup has exactly one `main` variant, created with the setup as "A · Base" |
 | `variant_rule_changes` | variant_id, setup_rule_id (null for an added rule), action (`replace`/`add`/`remove`), text, position. A variant's effective rules = Base rules with these changes applied |
 | `comparisons` | name, items jsonb (2–4 of `{setup_id, variant_id or null for all variants}`), period (saved Compare views) |
-| `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price, target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_pct, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
+| `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price, target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_mode, risk_value, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
 | `trade_exits` | trade_id, price, size, at (partial exits) |
 | `trade_rule_checks` | trade_id, setup_rule_id, followed bool (snapshot of rule text) |
 | `tags` | kind (`mood`/`mistake`), name, position |
@@ -193,31 +213,35 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
 | `trade_events` | trade_id, at, kind (`opened`/`stop_moved`/`partial`/`closed`/`note`), data jsonb |
 | `daily_reviews` | date, plan_bias, plan_news, plan_limits, went_well, went_wrong, do_differently, sleep, focus, patience (1–5), reviewed_at |
 | `folders` | name, filter jsonb (account_ids, sessions, setup_ids, instrument_ids, tag_ids, result), position |
-| `user_settings` | timezone, session windows jsonb, display_unit (`r`/`money`/`pips`), base_currency |
+| `user_settings` | timezone (IANA name, default `Africa/Lagos`), display_unit (`r`/`money`/`pips`), base_currency |
 | `reports` | name, period_start, period_end, account_ids, include jsonb, snapshot jsonb, auto bool |
 | `sync_runs` | account_id, started_at, finished_at, status, imported, skipped, error (for CSV import now, brokers later) |
 | `import_jobs` | file object key, mapping jsonb, status, counts |
+| `deletion_requests` | email, requested_at, confirmed_at, completed_at (from the web deletion page) |
 
-## 7. API (Rust, `/api/v1`, JSON, OpenAPI via utoipa)
+Session hours are not stored: they are built into the calculation module (§5).
+
+## 7. API (NestJS on Fastify, `/api/v1`, JSON, OpenAPI via @nestjs/swagger)
 
 **Conventions**
 
 - Errors use `application/problem+json`, with a stable `code` field.
 - List endpoints use cursor pagination.
-- Every write accepts `If-Match: <version>`. If the versions don't match, the API returns 409 with the current server copy.
+- Every update accepts `If-Match: <version>`. If the versions don't match, the API returns 409 with the current server copy.
+- Request validation with class-validator DTOs, which also feed the OpenAPI document.
 
 **Endpoints**
 
-- `GET /me`, plus `GET/PUT /settings` (timezone, sessions, display, base currency). Risk limits are edited on the setup (`PATCH /setups/{id}`) and optionally overridden on a variant
-- `GET/POST/PATCH /accounts`
+- `GET /me`, plus `GET/PUT /settings` (time zone, display unit, base currency)
+- `GET/POST/PATCH /accounts`, plus `GET/POST/DELETE /accounts/{id}/transactions` (deposits and withdrawals). `GET /accounts` returns each account's current equity
 - `GET/POST/PATCH /instruments`
-- `GET /fx-rates?date=` (clients cache this for offline previews)
+- `GET /fx-rates?date=` (the app caches this for offline previews)
 - `PUT /trades/{id}`: an idempotent create-or-update with a client-generated id, which the offline queue relies on. Also `GET /trades` with filters (account, instrument, session, setup, result, tag, date range, folder_id, q), `GET /trades/{id}` and `DELETE /trades/{id}` (soft delete)
 - `POST /trades/{id}/screenshots/upload-url`: returns a presigned R2 PUT URL. The Content-Type is signed, the size is limited to 10 MB, and the URL expires in 10 minutes.
 - `POST /trades/{id}/screenshots/{sid}/confirm`, `PATCH` (timeframe label and position), `DELETE`
   - Screenshot reads return short-lived presigned GET URLs.
-- `GET/POST/PATCH/DELETE /setups`, plus `/setups/{id}/rules` (with reorder)
-- **Variants:** `GET/POST /setups/{id}/variants`, `PATCH/DELETE /variants/{id}` (rename, rule changes, status), `POST /variants/{id}/promote` (makes it `main`, the old main becomes `testing`). The rules checklist for a trade is the effective rule list of its variant
+- `GET/POST/PATCH/DELETE /setups` (including the setup's risk limits), plus `/setups/{id}/rules` (with reorder)
+- **Variants:** `GET/POST /setups/{id}/variants`, `PATCH/DELETE /variants/{id}` (rename, rule changes, risk-limit overrides, status), `POST /variants/{id}/promote` (makes it `main`, the old main becomes `testing`). The rules checklist for a trade is the effective rule list of its variant
 - **Compare:** `GET /compare?items=setup:<id>|variant:<id>,…&from=&to=` (2–4 items). Returns, per item: trades, win rate, average R, net R, profit factor, worst dip (max drawdown in R), rules followed %, best session, and the cumulative-R series by trade number. For two variants of one setup it also returns the rule differences. It also returns plain-language findings from fixed rules (e.g. "higher average R", "smaller worst dip", "only N of the decide-after trades"), not from an AI model. `GET/POST/DELETE /comparisons` for saved views
 - `GET/POST/PATCH/DELETE /tags`, `/folders`
 - `GET/PUT /reviews/{date}`
@@ -228,69 +252,64 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
   - `GET /analytics/mistakes`
 - **Calendar:** `GET /calendar?month=`
 - **Search:** `GET /search?q=`, which searches trades, notes and reviews (Postgres full-text)
-- **Reports:** `GET/POST /reports` and `GET /reports/{id}/export.csv`. For PDF in v1, the web app renders a print-styled report page and the user saves it as PDF from the browser.
+- **Reports:** `GET/POST /reports`, `GET /reports/{id}` (the report's data), `GET /reports/{id}/export.csv`. The PDF is made on the phone (§8)
 - **CSV import:** `POST /imports` (upload URL plus column mapping), `GET /imports/{id}`
 - **Health:** `GET /healthz`
 
-**Background jobs (apalis on Redis)**
+**Outside `/api/v1`:** `/api/auth/*` (Better Auth), `/.well-known/assetlinks.json`, `/auth/verify` and `/auth/reset` (browser fallback pages for email links), `/delete-account` (the Play deletion page).
+
+**Background jobs (BullMQ on Redis)**
 
 - Daily FX rates fetch at 22:30 UTC
 - Monthly auto-report on the 1st
 - Remove screenshot objects still `pending` after 24 hours
 - CSV import processing
+- Account deletion (from the app or a confirmed web request): remove rows and R2 objects
 - Later: broker sync
 
-## 8. Web app
+## 8. Android app
 
-- One responsive app. At desktop widths it uses the sidebar layout. On mobile it uses the top bar, a drawer for the sidebar, a floating "Log trade" button, and Log trade as a full page at `/trades/new`.
-- Log trade is a side sheet on desktop. The risk line is computed live with `core-wasm` using cached instruments and FX rates.
-- Screenshots support paste (Ctrl+V), drop, and multi-select. Each is uploaded straight to R2 through a presigned URL, then confirmed.
-- Server state is handled by TanStack Query using the generated client in `packages/api-client`.
-
-## 9. Android app
-
-- **Screens:** Dashboard, Trades, Log trade (bottom sheet), Trade detail (screenshot pager), Calendar, Daily review, More. Bottom tab bar with a centre "+". Follow the `Mobile — *` frames.
-- **Offline queue:**
-  - Room holds trades, screenshots (local file path and upload state), instruments, fx_rates, setups, tags and settings.
-  - Creates and edits are written locally first with a client UUIDv7 and a `pending` flag.
-  - A WorkManager job (network-constrained, with backoff) sends `PUT /trades/{id}` with `If-Match`.
-  - Then it uploads pending screenshots (get the upload URL, PUT to R2, confirm).
-  - It replaces local derived fields with the server's response.
-  - On 409, the server copy wins. Keep the local edit as a dismissible "conflict" note in the trade detail.
-  - Lists show a small "not synced" marker on pending trades.
-- **Calculations:** previews use the UniFFI build of `journal-core`.
+- **Screens:** follow the `Mobile — …` and `Sheet — …` frames. Bottom tab bar (Home, Trades, Calendar, More) with Log trade as a bottom sheet. Analytics, Playbook, Compare, Reports, Settings, Accounts, Search and folders are reached from More.
+- **Sign-in and account:** every `Mobile — …` sign-in and account frame (§1, §4). The app handles the App Links for verification and reset.
+- **Accounts:** each account shows its equity, and lets the user record deposits and withdrawals and edit the starting balance (design to come, §15).
+- **Reports as PDF:** the report screen is laid out for printing and saved through Android's print framework (`PrintManager`, "Save as PDF"). No server-side PDF.
+- **Calculations:** previews use the app's copy of the preview formulas (§5).
 - **Generated API client:** Kotlin, from `openapi/openapi.json` via openapi-generator.
+- **Text:** all strings in Android string resources.
 
-## 10. Code generation and the `justfile`
+## 9. Offline (Android)
 
-- `just openapi`: the API binary emits `openapi/openapi.json`.
-- `just clients`: regenerates `packages/api-client` (TypeScript) and the Android Kotlin client from `openapi.json`.
-- `just core`: builds `packages/core-wasm` (wasm-pack) and the Android `.so` files plus Kotlin bindings (cargo-ndk + uniffi-bindgen).
-- `just dev`: Postgres and Redis through Docker Compose, then the API, the worker and the web app.
-- CI fails if `openapi.json` or the generated clients differ from what the code produces.
+**Rules agreed with the owner:**
 
-## 11. Deployment (VPS)
+- Offline, the app can **read** everything it has stored.
+- Offline, it can **add**: log a new trade, close an open trade (add its exit), add screenshots to a trade, write a daily review for a day that has none.
+- Offline, it can **edit only what was added offline and has not synced yet.** Anything already synced is read-only until the phone is back online.
+- If an offline close or addition meets a trade that was changed on the server meanwhile, the **server's copy wins**, and the offline version is kept as a dismissible note on the trade so nothing is lost.
 
-**Docker Compose services:**
+**How:**
 
-- `caddy` (automatic TLS for `journal.wisdomose.com`)
-- `web` (Node, TanStack Start + Better Auth)
-- `api` (Rust)
-- `worker` (Rust)
-- `postgres`
-- `redis`
+- Room holds trades, screenshots (local file path and upload state), instruments, fx_rates, setups (with risk limits and variants), tags, accounts with equity, and settings.
+- New items are written locally first with a client UUIDv7 and a `pending` flag.
+- A WorkManager job (network-constrained, with backoff) sends `PUT /trades/{id}` with `If-Match`, then uploads pending screenshots (get the upload URL, PUT to R2, confirm), then replaces local derived fields with the server's response.
+- Lists show a small "not synced" marker on pending items.
 
-**Caddy routing on one origin (no CORS):**
+## 10. Code generation
 
-- `/api/auth/*` → web
-- `/api/v1/*` → api
-- `/.well-known/assetlinks.json` → web
-- everything else → web
+- The API emits `openapi/openapi.json` from @nestjs/swagger (a script, run in CI too).
+- The Kotlin client is regenerated from it with openapi-generator.
+- CI fails if `openapi.json` or the generated client differs from what the code produces.
 
-**Other operations:**
+## 11. Deployment (Coolify)
 
-- **Backups:** a nightly `pg_dump`, kept for 14 days and copied off the VPS (an R2 backup bucket is fine).
-- **R2:** set a CORS rule on the bucket allowing `https://journal.wisdomose.com` for PUT and GET. Presigned URLs only work on R2's S3 endpoint, not on custom domains.
+- Everything runs on the owner's Coolify server, changed through the Coolify API.
+- **Resources:**
+  - `api`: the Nest app, built from `apps/api/Dockerfile`, served at `https://journal.wisdomose.com` by Coolify's proxy.
+  - Postgres and Redis as Coolify database resources.
+- **DNS:** `journal.wisdomose.com` must point at the server.
+- **Watch paths:** the API app builds only when `apps/api/**`, `spec/**` or the root workspace files change.
+- **Backups:** Coolify's scheduled Postgres backups, kept 14 days, sent to an R2 backup bucket.
+- **R2:** presigned URLs only work on R2's S3 endpoint, not on custom domains. No CORS rule is needed while the phone is the only client.
+- **Android builds:** on GitHub Actions, not on the server.
 
 **Secrets (environment variables):**
 
@@ -298,15 +317,14 @@ All ids are UUIDv7. For trades and screenshots the client may generate them (off
 - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
 - `RESEND_API_KEY`
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
-- `JWT_ISSUER`, `JWT_AUDIENCE`, `JWKS_URL`
+- `ANDROID_APK_CERT_SHA256` (for `assetlinks.json` and the passkey origin)
 
 ## 12. CI (GitHub Actions)
 
-- **Rust:** fmt, clippy, tests (SQLx offline mode with committed `.sqlx`), plus `journal-core` property tests for the calculations.
-- **Web:** typecheck, lint, tests, build.
-- **Android:** assembleDebug and unit tests.
-- **Code generation:** a drift check for `openapi.json` and the generated clients.
-- **Images:** Docker images built on main.
+- **API:** typecheck, lint, tests (including `spec/calc-cases`), build.
+- **Android:** assembleDebug and unit tests (including `spec/calc-cases`).
+- **Code generation:** a drift check for `openapi.json` and the Kotlin client.
+- **Images:** Coolify builds the API image on deploy.
 
 ## 13. Milestones
 
@@ -314,18 +332,35 @@ Each milestone ends with something the owner can try.
 
 | # | Scope | Done when |
 |---|---|---|
-| M0 | Monorepo skeleton, Compose for dev, Better Auth in web, JWT verification in Rust, **passkey spike on Android** | Sign up/in on web; Rust `/me` returns the user; spike result reported to owner |
-| M1 | `journal-core` with tests; schema + migrations; instruments seed; FX job | Core tests cover every formula in §5, including JPY pairs, XAUUSD, shorts, partial exits |
-| M2 | Trades API (PUT idempotent, filters), setups/rules with per-setup risk limits, variants, tags, user settings, screenshots via R2 | OpenAPI emitted; TS + Kotlin clients generate |
-| M3 | Web: dashboard, trade log, Log trade (two levels, multi-screenshot), trade detail, settings | Owner can log and review trades on desktop and phone browser |
-| M4 | Web: analytics, calendar, daily review, playbook + edit setup + variants, compare, folders, search, reports (CSV + print PDF), CSV import | All desktop and mobile-web frames implemented |
-| M5 | Android: auth, offline queue, all `Mobile — *` screens | Log a trade in airplane mode; it syncs when back online with server-final numbers |
-| M6 | Deploy to VPS, backups, CI complete | Live at journal.wisdomose.com |
-| Later | Broker sync (Bybit, Binance, cTrader, MT4/MT5), iOS | — |
+| M0 | Monorepo skeleton, API on Coolify (dev), Postgres + Redis, Better Auth in Nest on Fastify, Android skeleton with sign-in, **passkey spike** | Owner creates an account and signs in on the phone; `/me` returns the user; spike result reported |
+| M1 | Calculation module + `spec/calc-cases` + Android preview copy, both suites green; schema + migrations; instruments seed; FX job | Every formula in §5 covered, including JPY pairs, XAUUSD, shorts, partial exits, DST session days |
+| M2 | Trades API (PUT idempotent, filters), accounts + transactions, setups/rules/variants with risk limits, tags, settings, screenshots via R2, OpenAPI + Kotlin client | Kotlin client generates; drift check passes |
+| M3 | Android: all sign-in and account flows (codes, links, passkeys, delete account), Dashboard, Trades, Log trade, Trade detail, Accounts, Settings, **offline queue** | Log a trade in airplane mode; it syncs when back online with server-final numbers |
+| M4 | Android: Calendar, Daily review, Analytics, Playbook + setup + variants, Compare, folders, Search, Reports (CSV + PDF), CSV import | Every `Mobile — …` and `Sheet — …` frame implemented |
+| M5 | Production on Coolify, backups, web deletion page, Play Console data-safety, CI complete | Live at journal.wisdomose.com |
+| Later | Website (the `Journal — …` and `Web mobile — …` frames), broker sync (Bybit, Binance, cTrader, MT4/MT5), iOS | — |
 
-## 14. Known risks
+## 14. Open questions and known risks
+
+**Open (ask the owner):**
+
+- **Default risk for a trade with no setup.** Risk normally comes from the setup. When a trade has no setup, what does the risk line start from?
+
+**Risks:**
 
 - **Native Android passkeys against Better Auth** have no documentation. The M0 spike covers this.
+- **Better Auth in Nest on Fastify:** the Nest integration's Fastify support is unconfirmed (§4).
+- **Two copies of the preview formulas.** Kept honest only by `spec/calc-cases` and CI.
 - **Instrument specs differ by broker** (for example index contract sizes). Seed values must be checked by the owner, and the user can edit them.
 - **Frankfurter publishes reference rates** once or a few times a day, not live quotes. That is fine for sizing and journaling, but it isn't for live P&L.
-- **The rule-breach logic needs the owner's confirmation** on edge cases. For example: does a breakeven trade after the daily stop count as a breach? Ask the owner when this comes up.
+
+## 15. Design changes still to come
+
+The current designs predate some decisions. Until these land, this plan wins:
+
+1. **Edit limit sheet:** risk per trade can be a percentage **or** a fixed amount.
+2. **Session times sheet:** read-only. Shows today's built-in session hours converted to the user's zone, with a note that they follow each market's own clock changes. No editing, no "Add a session".
+3. **Accounts:** a way to record deposits and withdrawals, see an account's history of them, and edit the starting balance. Equity shown per account.
+4. **Account deletion web page** (`/delete-account`): a plain page with the wordmark, what gets deleted, an email field, code confirmation and a done state.
+5. **Email-link browser fallback page:** "Open this on your phone with Journal Buddy installed", plus the code to type in.
+6. **Placeholder data:** the selected time zone should read Africa/Lagos.
