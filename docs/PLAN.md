@@ -3,7 +3,7 @@
 Status: agreed with the owner on 15 Dec 2026. No code has been written yet.
 This document is the source of truth for the build agent and the design agent. Where it is silent, follow
 the conventions of the surrounding code and keep things simple. Do not change any decision listed under
-"Decisions" without asking the owner. Open questions are listed in §14; ask the owner, don't guess.
+"Decisions" without asking the owner. Where something is unclear, ask the owner; don't guess.
 
 ## 1. What we are building
 
@@ -162,6 +162,7 @@ to slow requests down.
 - `risk_amount_account_ccy = stop_distance × size × contract_size × rate(quote → account_ccy)`
 - **Equity** of an account = `starting_balance + Σ net_pnl of closed trades + Σ deposits − Σ withdrawals`.
 - **Risk per trade** is either a percentage of equity or a fixed amount in the account currency. It comes from the trade's setup (or its variant's override, §6). The user can change it for a single trade in `Sheet — Change risk` (Risk %, Risk $ or Lots).
+- **A trade with no setup:** Log trade shows a risk field (percentage or fixed amount) in place of the setup's value. It starts empty and the trade can't be saved until it is filled in; the app never guesses a number. No daily limits, rules checklist or rule-break checks apply to it.
 - **Position sizing:** `risk_money = equity × risk_pct` (or the fixed amount); `size = risk_money / (stop_distance × contract_size × rate)`, rounded down to the instrument's `size_step`.
 - `pips = price_move / pip_size`, as shown next to stop and target in the form.
 - `gross_pnl = dir × (exit − entry) × size × contract_size × rate`
@@ -336,11 +337,7 @@ Each milestone ends with something the owner can try.
 | M5 | Production on Coolify, backups, CI complete | Live at journal.wisdomose.com |
 | Later | Website (the `Journal — …` and `Web mobile — …` frames), broker sync (Bybit, Binance, cTrader, MT4/MT5), iOS | — |
 
-## 14. Open questions and known risks
-
-**Open (ask the owner):**
-
-- **Default risk for a trade with no setup.** Risk normally comes from the setup. When a trade has no setup, what does the risk line start from?
+## 14. Known risks
 
 **Risks:**
 
@@ -358,4 +355,5 @@ The current designs predate some decisions. Until these land, this plan wins:
 2. **Session times sheet:** read-only. Shows today's built-in session hours converted to the user's zone, with a note that they follow each market's own clock changes. No editing, no "Add a session".
 3. **Accounts:** a way to record deposits and withdrawals, see an account's history of them, and edit the starting balance. Equity shown per account.
 4. **Email-link browser fallback page:** "Open this on your phone with Journal Buddy installed", plus the code to type in.
-5. **Placeholder data:** the selected time zone should read Africa/Lagos.
+5. **Log trade with "No setup":** the risk line becomes a risk field (percentage or fixed amount, like Change risk), empty until filled in, with Save disabled until then. No rules checklist and no "within limits" text.
+6. **Placeholder data:** the selected time zone should read Africa/Lagos.
