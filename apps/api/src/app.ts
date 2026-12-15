@@ -1,0 +1,49 @@
+import { RequestMethod, ValidationPipe } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { AppModule } from "./app.module.js";
+import { ProblemFilter } from "./common/problem.filter.js";
+import type { Env } from "./config/env.js";
+import type { Mailer } from "./auth/email/mailer.js";
+
+export const API_PREFIX = "api/v1";
+
+/** Builds the app without listening, so main, the tests and the OpenAPI script share one setup. */
+export async function createApp(
+  env: Env,
+  options: { logger?: false; mailer?: Mailer } = {},
+): Promise<NestFastifyApplication> {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.forRoot(env, { mailer: options.mailer }),
+    // Coolify's Traefik (behind Cloudflare) is the only thing that reaches the container.
+    new FastifyAdapter({ trustProxy: true }),
+    // The Better Auth integration re-adds body parsing for every route except /api/auth/*,
+    // which reads the raw request itself.
+    { bodyParser: false, ...(options.logger === false ? { logger: false } : {}) },
+  );
+  app.setGlobalPrefix(API_PREFIX, {
+    exclude: [
+      { path: ".well-known/assetlinks.json", method: RequestMethod.GET },
+      { path: "auth/verify", method: RequestMethod.GET },
+      { path: "auth/reset", method: RequestMethod.GET },
+    ],
+  });
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalFilters(new ProblemFilter());
+  app.enableShutdownHooks();
+  return app;
+}
+
+export function buildOpenApiDocument(app: NestFastifyApplication) {
+  const config = new DocumentBuilder()
+    .setTitle("Journal Buddy API")
+    .setDescription(
+      "The journal API under /api/v1. Sign-in lives in Better Auth under /api/auth and is not described here.",
+    )
+    .setVersion("0.1.0")
+    .addServer("https://journal.wisdomose.com")
+    .addBearerAuth({ type: "http", scheme: "bearer", description: "Better Auth session token (set-auth-token header)" })
+    .build();
+  return SwaggerModule.createDocument(app, config);
+}

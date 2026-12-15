@@ -1,0 +1,14 @@
+packages:
+  - apps/api
+
+# Install scripts allowed to run. @scarf/scarf is install telemetry from swagger-ui-dist.
+allowBuilds:
+  '@scarf/scarf': false
+  '@swc/core': true
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@nestjs/common@12.7.0'
+  - '@nestjs/core@12.7.0'
+  - '@nestjs/platform-fastify@12.7.0'
+  - resend@6.45.0

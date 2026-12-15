@@ -88,8 +88,8 @@ added later, move them to one tokens file that generates each platform's theme.
 
 ### Versions checked on 15 Dec 2026 (use the current release of the same major line)
 
-- **npm:** @nestjs/core and @nestjs/platform-fastify 12.7, @nestjs/swagger 12.1, @nestjs/bullmq 12.0, bullmq 6.7, better-auth and @better-auth/passkey 1.7, drizzle-orm 0.45, drizzle-kit 0.31, decimal.js 10.6, uuid 14, @aws-sdk/client-s3 3.x, resend 6.45.
-- **Android:** use the current stable Compose BOM, Room, WorkManager, Credential Manager and openapi-generator at M0, and record the versions here.
+- **npm:** @nestjs/core and @nestjs/platform-fastify 12.7, @nestjs/swagger 12.1, @nestjs/bullmq 12.0, bullmq 6.7, better-auth, @better-auth/passkey and @better-auth/redis-storage 1.7, @thallesp/nestjs-better-auth 2.8, drizzle-orm 0.45, drizzle-kit 0.31, decimal.js 10.6, uuid 14, @aws-sdk/client-s3 3.x, resend 6.45, ioredis 5.11 (the Better Auth Redis storage needs 5.x), zod 4.6, vitest 5.1. Node 24, pnpm 11.22, TypeScript 6.0 (7.0 is out, but typescript-eslint and @nestjs/cli don't support it yet). Nest 12 and Better Auth are ESM-only, so the API is an ES module.
+- **Android (recorded at M0):** Android Gradle Plugin 9.5 (built-in Kotlin), Gradle 9.9, Kotlin 2.5.0, Compose BOM 2026.12.00 (Compose 1.13), compileSdk 37.2 (Compose 1.13 and Navigation 2.10 require it), targetSdk 36, minSdk 28, activity-compose 1.13, lifecycle 2.11, navigation-compose 2.10, core-ktx 1.19, DataStore 1.3, Credential Manager 1.6.0, kotlinx-coroutines 1.11, kotlinx-serialization 1.13, OkHttp 5.5, Retrofit 3.0, Lucide icons (com.composables:icons-lucide-android) 2.2, Geist 1.10 (vercel/geist-font, OFL). Current but not used until later milestones: Room 2.8.5, WorkManager 2.12.0, openapi-generator 7.28.0.
 
 ## 3. Repository layout
 
@@ -118,7 +118,9 @@ to slow requests down.
   - Database: Better Auth's Drizzle adapter, tables in schema `auth`.
   - Base URL: `https://journal.wisdomose.com`.
   - Rate limiting: Better Auth's built-in limiter, stored in Redis (secondary storage), so it survives restarts.
-  - **To confirm at M0:** how Better Auth is wired into Nest on Fastify. `@thallesp/nestjs-better-auth` is the actively maintained Nest integration (2.8, updated Dec 2026), but whether it supports the Fastify adapter is not confirmed. If it doesn't, mount Better Auth's handler on the Fastify instance as in Better Auth's Fastify guide, and write a small Nest guard that reads the session. Report which one was used.
+  - **Settled at M0:** mounted with `@thallesp/nestjs-better-auth` 2.8, which does support the Fastify adapter. It mounts the handler on the Fastify instance, sets up Fastify's body parsing itself (Nest's own body parser is turned off), and adds a global guard that reads the session; public routes are marked `@AllowAnonymous()`.
+  - Better Auth refuses any POST to `/api/auth/*` that has no `Origin` header. The app sends `Origin: https://journal.wisdomose.com` on every `/api/auth` call. The check is pinned on in config, because Better Auth otherwise skips it when `NODE_ENV=test`.
+  - Endpoints the app doesn't use are disabled (`/verify-email`, `/send-verification-email`, `/request-password-reset`, `/reset-password`, `/sign-in/email-otp`, `/forget-password/email-otp`, and the email-change OTP routes). Verification and reset go only through `emailOTP`.
 - **Plugins:** email + password (email verification required), `emailOTP` (codes for verification and reset), `passkey`, `bearer`.
 - **Sessions on Android:**
   - Sign-in calls `/api/auth/sign-in/email` (or the passkey endpoints).
@@ -132,6 +134,8 @@ to slow requests down.
   - If the link opens in a browser instead (app not installed, or links not verified), the API serves a plain page saying to open it on the phone with Journal Buddy installed, and shows the code to type in.
   - "Forgot password · Sent" never reveals whether the email has an account.
   - **Expiry:** each code and each link lasts **1 hour** and works **once**. Set Better Auth's expiry options for email verification, password reset and `emailOTP` to match; don't rely on its defaults.
+  - **How a link is checked (M0):** the link carries the email and the code. `POST /api/v1/auth/email-links/check` and the browser pages check the code without using it up (Better Auth's `checkVerificationOTP`). Better Auth deletes a code once it is used or replaced, so the API keeps a small Redis record of each code it sent (a hash, kept 7 days) to tell `Expired` from `Already used`. A code allows 3 wrong tries.
+  - Signing up again with an email that already has an account answers the same as a new sign-up (Better Auth does this when verification is required), so the app never shows "email in use".
 - **Digital Asset Links:** the API serves `https://journal.wisdomose.com/.well-known/assetlinks.json`. It is needed by both App Links and passkeys.
 - **Passkeys:** `rpID = journal.wisdomose.com`, `rpName = Journal Buddy`. After the first sign-in the app offers `Mobile — Add passkey`. `Account & security` lists passkeys (device, date added, remove) and can add one.
 - **Account deletion:** in the app only, `Mobile — Delete account · Confirm` (type DELETE). Deletes the user, their trades, screenshots (including the R2 objects), setups and reviews. There is no web deletion page: the owner is the only user and the app is not on Google Play. If it is ever published there, Play requires a web page for deletion requests too (https://support.google.com/googleplay/android-developer/answer/13327111).
@@ -142,6 +146,9 @@ to slow requests down.
     2. Which plugin endpoints return registration and authentication options for a non-browser client.
   - If it can't be made to work cleanly, the app ships with email+password only and the owner is told. Don't fall back silently.
   - Android `minSdk 28` is assumed because Credential Manager passkeys need Android 9 or later. Confirm this in the spike.
+  - **M0 result (API side proven in tests, phone side not yet run on a device):**
+    1. The origin is `android:apk-key-hash:` plus the base64url (no padding) SHA-256 of the APK signing certificate. The API derives it from `ANDROID_APK_CERT_SHA256` and passes it in the passkey plugin's `origin` list next to `https://journal.wisdomose.com`. A test with a software authenticator posing as the app registers and signs in with that origin, and a wrong origin is refused.
+    2. Endpoints: `GET /api/auth/passkey/generate-register-options` then `POST /api/auth/passkey/verify-registration` (needs a session less than a day old), and `GET /api/auth/passkey/generate-authenticate-options` then `POST /api/auth/passkey/verify-authentication`, which returns `set-auth-token`. The challenge travels in a signed cookie (`__Secure-better-auth-passkey`), so the app keeps that one cookie between the two calls of each pair.
 
 ## 5. Calculations
 
@@ -320,9 +327,10 @@ Session hours are not stored: they are built into the calculation module (§5).
 ## 12. CI (GitHub Actions)
 
 - **API:** typecheck, lint, tests (including `spec/calc-cases`), build.
-- **Android:** assembleDebug and unit tests (including `spec/calc-cases`).
+- **Android:** unit tests (including `spec/calc-cases`) and a release APK.
 - **Code generation:** a drift check for `openapi.json` and the Kotlin client.
-- **Images:** Coolify builds the API image on deploy.
+- **Images:** on pushes to `main`, CI also publishes `ghcr.io/wisdomose/journal-buddy-api:latest` and `:<sha>`. Coolify can deploy that image or build `apps/api/Dockerfile` itself.
+- **APK:** CI signs the release APK with the release key from repository secrets (debug key without them), prints its certificate SHA-256, and uploads it as the `journal-buddy-apk` artifact for 14 days.
 
 ## 13. Milestones
 
@@ -342,8 +350,8 @@ Each milestone ends with something the owner can try.
 
 **Risks:**
 
-- **Native Android passkeys against Better Auth** have no documentation. The M0 spike covers this.
-- **Better Auth in Nest on Fastify:** the Nest integration's Fastify support is unconfirmed (§4).
+- **Native Android passkeys against Better Auth** have no documentation. The M0 spike proved the API side (§4); a real phone run is still needed.
+- **Better Auth in Nest on Fastify:** settled at M0, the Nest integration supports it (§4).
 - **Two copies of the preview formulas.** Kept honest only by `spec/calc-cases` and CI.
 - **Instrument specs differ by broker** (for example index contract sizes). Seed values must be checked by the owner, and the user can edit them.
 - **Frankfurter publishes reference rates** once or a few times a day, not live quotes. That is fine for sizing and journaling, but it isn't for live P&L.

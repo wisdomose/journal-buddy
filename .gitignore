@@ -9,3 +9,19 @@ target/
 build/
 .gradle/
 local.properties
+
+# Node and the API
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+
+# Android
+.kotlin/
+captures/
+*.apk
+*.aab
+*.jks
+*.keystore
+key.properties
