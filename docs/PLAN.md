@@ -131,6 +131,7 @@ to slow requests down.
   - Tapping the link opens the app through **Android App Links** (`https://journal.wisdomose.com/auth/verify?…` and `/auth/reset?…`). The app shows `Email link · Checking`, then the result (`Expired`, `Already used`, or the next step).
   - If the link opens in a browser instead (app not installed, or links not verified), the API serves a plain page saying to open it on the phone with Journal Buddy installed, and shows the code to type in.
   - "Forgot password · Sent" never reveals whether the email has an account.
+  - **Expiry:** each code and each link lasts **1 hour** and works **once**. Set Better Auth's expiry options for email verification, password reset and `emailOTP` to match; don't rely on its defaults.
 - **Digital Asset Links:** the API serves `https://journal.wisdomose.com/.well-known/assetlinks.json`. It is needed by both App Links and passkeys.
 - **Passkeys:** `rpID = journal.wisdomose.com`, `rpName = Journal Buddy`. After the first sign-in the app offers `Mobile — Add passkey`. `Account & security` lists passkeys (device, date added, remove) and can add one.
 - **Account deletion:** in the app only, `Mobile — Delete account · Confirm` (type DELETE). Deletes the user, their trades, screenshots (including the R2 objects), setups and reviews. There is no web deletion page: the owner is the only user and the app is not on Google Play. If it is ever published there, Play requires a web page for deletion requests too (https://support.google.com/googleplay/android-developer/answer/13327111).
