@@ -254,7 +254,7 @@
     <string name="log_no_rate">No exchange rate yet. Connect to get one.</string>
     <string name="log_risk_for_trade">Risk for this trade</string>
     <string name="log_risk_placeholder">e.g. 0.5</string>
-    <string name="log_pct_of">% of %1$s</string>
+    <string name="log_pct_of">%% of %1$s</string>
     <string name="log_risk_needed">Needed to work out the lot size and R.</string>
     <string name="log_details">Add details (optional)</string>
     <string name="log_rules">Rules checklist</string>
