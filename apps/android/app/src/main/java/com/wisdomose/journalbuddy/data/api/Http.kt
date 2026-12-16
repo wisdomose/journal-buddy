@@ -13,8 +13,13 @@ import com.wisdomose.journalbuddy.api.apis.SyncApi
 import com.wisdomose.journalbuddy.api.apis.TradesApi
 import com.wisdomose.journalbuddy.data.session.SessionGate
 import kotlinx.serialization.json.Json
+import android.util.Log
+import com.wisdomose.journalbuddy.BuildConfig
+import okhttp3.Call
 import okhttp3.Cookie
 import okhttp3.CookieJar
+import okhttp3.Dispatcher
+import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 val JbJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
@@ -84,10 +90,53 @@ class PasskeyChallengeCookieJar : CookieJar {
     }
 }
 
-class Http(baseUrl: String, session: SessionGate) {
+/**
+ * Debug and test builds: each API call's start, result and time in logcat (tag `JbHttp`), with how many
+ * calls were running and queued when it started, to find calls that hang. Method and path only: never
+ * headers, query strings or bodies.
+ */
+class CallTimer(private val dispatcher: () -> Dispatcher) : EventListener() {
+    private var startedAt = 0L
+    private var status = 0
+
+    private fun Call.label() = "${request().method} ${request().url.encodedPath}"
+    private fun elapsedMs() = (System.nanoTime() - startedAt) / 1_000_000
+
+    override fun callStart(call: Call) {
+        startedAt = System.nanoTime()
+        val d = dispatcher()
+        Log.i(TAG, "start ${call.label()} (running ${d.runningCallsCount()}, queued ${d.queuedCallsCount()})")
+    }
+
+    override fun responseHeadersEnd(call: Call, response: Response) {
+        status = response.code
+    }
+
+    override fun callEnd(call: Call) {
+        Log.i(TAG, "end ${call.label()} $status ${elapsedMs()}ms")
+    }
+
+    override fun callFailed(call: Call, ioe: IOException) {
+        Log.w(TAG, "failed ${call.label()} ${elapsedMs()}ms: ${ioe.javaClass.simpleName} ${ioe.message}")
+    }
+
+    override fun canceled(call: Call) {
+        Log.w(TAG, "canceled ${call.label()} ${elapsedMs()}ms")
+    }
+
+    companion object {
+        const val TAG = "JbHttp"
+    }
+}
+
+class Http(baseUrl: String, session: SessionGate, logCalls: Boolean = BuildConfig.DEBUG) {
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        // A whole call, queueing for a connection included, never waits longer than this: a stuck call
+        // would otherwise hold the sync lock and stop every sync after it.
+        .callTimeout(60, TimeUnit.SECONDS)
+        .apply { if (logCalls) eventListenerFactory { CallTimer { client.dispatcher } } }
         .cookieJar(PasskeyChallengeCookieJar())
         .addInterceptor(OriginInterceptor(baseUrl.trimEnd('/')))
         .addInterceptor(SessionInterceptor(session))
@@ -121,5 +170,6 @@ class Http(baseUrl: String, session: SessionGate) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(3, TimeUnit.MINUTES)
         .build()
 }

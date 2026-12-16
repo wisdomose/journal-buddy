@@ -1,6 +1,7 @@
 package com.wisdomose.journalbuddy.data.sync
 
 import android.content.Context
+import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -10,6 +11,7 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.wisdomose.journalbuddy.BuildConfig
 import com.wisdomose.journalbuddy.JournalBuddyApp
 import com.wisdomose.journalbuddy.data.db.JournalDao
 import com.wisdomose.journalbuddy.data.db.Meta
@@ -43,13 +45,24 @@ class Syncer(private val context: Context, private val dao: JournalDao, private 
     private val _status = MutableStateFlow(SyncStatus())
     val status: StateFlow<SyncStatus> = _status
 
-    suspend fun syncNow(): SyncResult = mutex.withLock {
-        _status.value = _status.value.copy(running = true, failed = false)
-        val result = SyncDown(gateway, store).run { received, first ->
-            _status.value = _status.value.copy(firstSyncReceived = if (first) received else null)
+    suspend fun syncNow(): SyncResult {
+        val asked = System.nanoTime()
+        if (BuildConfig.DEBUG) Log.i(LOG_TAG, "sync asked (lock ${if (mutex.isLocked) "held" else "free"})")
+        return mutex.withLock {
+            val started = System.nanoTime()
+            if (BuildConfig.DEBUG) Log.i(LOG_TAG, "sync started after ${(started - asked) / 1_000_000}ms waiting")
+            _status.value = _status.value.copy(running = true, failed = false)
+            val result = try {
+                SyncDown(gateway, store).run { received, first ->
+                    _status.value = _status.value.copy(firstSyncReceived = if (first) received else null)
+                }
+            } finally {
+                if (BuildConfig.DEBUG) Log.i(LOG_TAG, "sync ended after ${(System.nanoTime() - started) / 1_000_000}ms")
+            }
+            if (BuildConfig.DEBUG) Log.i(LOG_TAG, "sync result $result")
+            _status.value = SyncStatus(running = false, firstSyncReceived = null, failed = result is SyncResult.Failed && !result.offline)
+            result
         }
-        _status.value = SyncStatus(running = false, firstSyncReceived = null, failed = result is SyncResult.Failed && !result.offline)
-        result
     }
 
     /**
@@ -87,6 +100,8 @@ class Syncer(private val context: Context, private val dao: JournalDao, private 
 
     companion object {
         const val WORK_NAME = "outbox"
+        /** Debug and test builds log each sync's wait for the lock, run time and result under this tag. */
+        const val LOG_TAG = "JbSync"
         const val TAG = "outbox"
         const val BACKOFF_SECONDS = 15L
         /** Pulled every five minutes while the app is open; changes come from this phone only, so not more. */

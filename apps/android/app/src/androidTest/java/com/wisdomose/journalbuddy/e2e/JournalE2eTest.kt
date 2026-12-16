@@ -74,7 +74,7 @@ class JournalE2eTest : E2eTest() {
         click("account-create")
         waitFor(hasTestTag("account-equity") and hasText("$5,000.00"))
         eventually(what = "the account on the server") {
-            user.get("/accounts").array.any { it.jsonObject.str("name") == "Swing" && BigDecimal(it.jsonObject.str("startingBalance")).compareTo(BigDecimal(5000)) == 0 }
+            user.get("/accounts").obj["items"]!!.jsonArray.any { it.jsonObject.str("name") == "Swing" && BigDecimal(it.jsonObject.str("startingBalance")).compareTo(BigDecimal(5000)) == 0 }
         }
     }
 
@@ -201,7 +201,9 @@ class JournalE2eTest : E2eTest() {
 
         // Another device changes the trade after this phone last synced it (the next periodic sync is
         // minutes away), so the phone's edit carries an old If-Match.
-        user.put("/trades/$id", user.tradeBody(account, user.instrument("EURUSD"), notes = "from the laptop"))
+        // The API takes an update to an existing trade only with the version it was made against.
+        val version = user.trade(id).obj["version"]!!.jsonPrimitive.content
+        user.put("/trades/$id", user.tradeBody(account, user.instrument("EURUSD"), notes = "from the laptop"), headers = mapOf("If-Match" to version))
 
         openTrade(id)
         click("trade-actions")
