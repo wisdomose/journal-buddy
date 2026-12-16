@@ -87,7 +87,8 @@ class JournalE2eTest : E2eTest() {
 
         fillEurUsdLong()
         click("log-change-setup")
-        clickText("London breakout")
+        // A setup with one variant is listed under its name as that variant: "Base".
+        clickText("Base")
         // 0.5% of $40,000 is $200; 16 pips at $10 a pip per lot is $160 a lot: 1.25 lots. Target 41.6 pips: 2.6R.
         waitFor(hasTestTag("risk-line") and hasText("1.25 lots", substring = true))
         tag("risk-line").assertTextEquals("\$200 (0.5%) → 1.25 lots")
