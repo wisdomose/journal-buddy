@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -85,7 +84,8 @@ private enum class Section { Rules, Shots, Mood, Fees }
 private enum class Picker { Account, Pair, Setup, Risk }
 
 /**
- * `Mobile — Log trade` and its No-setup states: a full-height bottom sheet. First level: pair, direction,
+ * `Mobile — Log trade` and its No-setup states: a bottom sheet as tall as its content, up to the
+ * screen; past that the form scrolls between the fixed title and Save. First level: pair, direction,
  * prices, the setup card with the risk line. Second level: the collapsed rows, each opening in place.
  * Which rows and pickers are open is kept through rotation, like the form itself (see `SheetForms`).
  */
@@ -106,13 +106,13 @@ fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -
         dragHandle = { Box(Modifier.padding(top = 8.dp, bottom = 4.dp).size(36.dp, 5.dp).background(JbColors.tint2, RoundedCornerShape(3.dp))) },
         modifier = Modifier.testTag("log-trade-sheet"),
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight().imePadding()) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(if (vm.editing) R.string.log_edit_title else R.string.log_title), style = text(19, FontWeight.Medium), modifier = Modifier.weight(1f))
                 vm.account()?.let { AccountPill(it.name, onClick = { picker = Picker.Account }, size = 12) }
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 14.dp),
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (!vm.ready) return@Column
