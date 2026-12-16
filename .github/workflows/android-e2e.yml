@@ -1,0 +1,131 @@
+# The Android app end to end against the real API (PLAN.md §13): Postgres, Redis and an S3 stand-in as
+# services, the API built and started from source with NODE_ENV=test (so email codes are kept in its
+# test mailbox instead of sent), and the instrumented tests on an emulator running the `e2e` build.
+name: Android end-to-end
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "apps/**"
+      - ".github/workflows/android-e2e.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: journal_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+      s3:
+        image: adobe/s3mock:latest
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: test
+        ports: ["9090:9090"]
+    env:
+      # 10.0.2.2 is how the emulator reaches the runner. The API signs upload URLs for that address, so
+      # the runner answers to it too (the loopback alias below) and both sides use the same host.
+      NODE_ENV: test
+      PORT: "3000"
+      DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/journal_e2e
+      REDIS_URL: redis://127.0.0.1:6379
+      BETTER_AUTH_SECRET: e2e-secret-e2e-secret-e2e-secret-0123
+      BETTER_AUTH_URL: http://10.0.2.2:3000
+      RESEND_API_KEY: re_unused_in_test
+      R2_ACCOUNT_ID: test
+      R2_ACCESS_KEY_ID: test
+      R2_SECRET_ACCESS_KEY: test
+      R2_BUCKET: test
+      R2_ENDPOINT: http://10.0.2.2:9090
+      ANDROID_APK_CERT_SHA256: "14:6D:E9:83:C5:73:06:50:D8:EE:B9:95:2F:34:FC:64:16:A0:83:42:E6:1D:BE:A8:8A:04:96:B2:3F:CF:44:E5"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: The runner answers to 10.0.2.2
+        run: sudo ip addr add 10.0.2.2/32 dev lo
+
+      - name: Build and start the API
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @journal-buddy/api build
+          cd apps/api
+          node dist/db/migrate.js
+          nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs http://127.0.0.1:3000/api/v1/healthz && exit 0
+            sleep 1
+          done
+          echo "::error::The API did not become healthy"; cat "$RUNNER_TEMP/api.log"; exit 1
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('apps/android/**/*.gradle.kts', 'apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      - name: Android SDK platform 37.2
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+
+      # Compiled before the emulator starts, so its boot doesn't share the runner with the compiler.
+      - name: Build the e2e app and its tests
+        working-directory: apps/android
+        run: ./gradlew --no-daemon -PtestBuildType=e2e assembleE2e assembleE2eAndroidTest
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Instrumented tests on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: apps/android
+          script: ./gradlew --no-daemon -PtestBuildType=e2e connectedE2eAndroidTest
+
+      - name: Upload the API log and test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-e2e
+          path: |
+            ${{ runner.temp }}/api.log
+            apps/android/app/build/reports/androidTests/
+            apps/android/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 7
