@@ -90,7 +90,7 @@ class JournalE2eTest : E2eTest() {
         clickText("London breakout")
         // 0.5% of $40,000 is $200; 16 pips at $10 a pip per lot is $160 a lot: 1.25 lots. Target 41.6 pips: 2.6R.
         waitFor(hasTestTag("risk-line") and hasText("1.25 lots", substring = true))
-        tag("risk-line").assertTextEquals("Risking 0.5% (\$200) → 1.25 lots · 2.6R")
+        tag("risk-line").assertTextEquals("\$200 (0.5%) → 1.25 lots")
         click("log-save")
 
         eventually(what = "the trade on the server") {
@@ -118,6 +118,22 @@ class JournalE2eTest : E2eTest() {
                     BigDecimal(t.str("size")).compareTo(BigDecimal("1.25")) == 0
             } == true
         }
+    }
+
+    @Test fun aTradeBeingLoggedSurvivesRotation() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val account = user.account(balance = "40000")
+        launchSignedIn(user.token)
+        accountSynced(account)
+
+        fillEurUsdLong(target = false)
+        type("log-risk", "0.5")
+        waitFor(hasTestTag("risk-line") and hasText("1.25 lots", substring = true))
+        recreate()
+        waitFor(hasTestTag("risk-line") and hasText("1.25 lots", substring = true))
+        click("log-save")
+
+        eventually(what = "the trade on the server") { user.trades().size == 1 }
     }
 
     @Test fun closeATrade() {

@@ -18,7 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,13 +59,13 @@ import java.math.RoundingMode
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PickPairSheet(instruments: List<InstrumentDto>, recentIds: List<String>, selectedId: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     JbSheet(stringResource(R.string.log_pair), onDismiss) {
         SearchBox(query, { query = it }, stringResource(R.string.pair_search))
         val q = query.trim()
         val recent = recentIds.mapNotNull { id -> instruments.firstOrNull { it.id == id } }
         if (q.isEmpty() && recent.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.pair_recent), Modifier.padding(start = 0.dp))
+            SectionLabel(stringResource(R.string.pair_recent), indent = 0.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 recent.forEach { i -> Chip(i.symbol, i.id == selectedId, { onPick(i.id) }, check = false) }
             }
@@ -79,7 +79,7 @@ fun PickPairSheet(instruments: List<InstrumentDto>, recentIds: List<String>, sel
         )
         groups.forEach { (title, list) ->
             if (list.isEmpty()) return@forEach
-            SectionLabel(stringResource(title), Modifier.padding(start = 0.dp))
+            SectionLabel(stringResource(title), indent = 0.dp)
             Column {
                 list.forEachIndexed { i, ins ->
                     OptionRow(
@@ -96,17 +96,17 @@ fun PickPairSheet(instruments: List<InstrumentDto>, recentIds: List<String>, sel
 /** `Sheet — Setup & variant`: each setup's variants (key, name, main or testing), and No setup. */
 @Composable
 fun SetupSheet(setups: List<SetupDto>, selectedSetup: String?, selectedVariant: String?, onPick: (SetupDto?, VariantDto?) -> Unit, onDismiss: () -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     JbSheet(stringResource(R.string.log_setup), onDismiss) {
-        if (setups.size > 4) SearchBox(query, { query = it }, stringResource(R.string.setup_search))
+        if (setups.isNotEmpty()) SearchBox(query, { query = it }, stringResource(R.string.setup_search))
         setups.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }.forEach { s ->
             val variants = s.variants.filter { it.status != VariantDto.Status.retired }
-            SectionLabel(if (variants.size > 1) stringResource(R.string.setup_variants_head, s.name, variants.size) else s.name, Modifier.padding(start = 0.dp))
+            SectionLabel(if (variants.size > 1) stringResource(R.string.setup_variants_head, s.name, variants.size) else s.name, indent = 0.dp)
             Column {
                 variants.forEachIndexed { i, v ->
                     val main = v.status == VariantDto.Status.main
                     OptionRow(
-                        title = if (variants.size == 1) stringResource(R.string.setup_use) else v.name,
+                        title = v.name,
                         selected = s.id == selectedSetup && v.id == selectedVariant,
                         onClick = { onPick(s, v) },
                         first = i == 0,
@@ -140,22 +140,11 @@ fun SetupSheet(setups: List<SetupDto>, selectedSetup: String?, selectedVariant: 
 @Composable
 fun ChangeRiskSheet(vm: LogTradeViewModel, onDismiss: () -> Unit) {
     val acc = vm.account() ?: return
-    val equity = BigDecimal(acc.equity)
-    var mode by remember { mutableStateOf(vm.sizing) }
-    var value by remember { mutableStateOf(vm.sizeValue) }
-    val ins = vm.instrument()
-    val entry = vm.entry.decimalOrNull()
-    val stop = vm.stop.decimalOrNull()
-    // The same preview the sheet behind shows, for the value being typed here.
-    var rate by remember { mutableStateOf<BigDecimal?>(null) }
-    androidx.compose.runtime.LaunchedEffect(ins, acc) {
-        rate = vm.rate()
-    }
-    val line = run {
-        val v = value.decimalOrNull()
-        if (ins == null || entry == null || stop == null || v == null || rate == null) null
-        else Preview.line(equity, mode, v, vm.direction, entry, stop, vm.target.decimalOrNull(), Preview.Specs(BigDecimal(ins.contractSize), BigDecimal(ins.sizeStep), BigDecimal(ins.pipSize)), rate!!)
-    }
+    val equity = acc.equity.decimalOrNull() ?: return
+    var mode by rememberSaveable { mutableStateOf(vm.sizing) }
+    var value by rememberSaveable { mutableStateOf(vm.sizeValue) }
+    // The same preview as the sheet behind, for the value being tried here.
+    val line = vm.preview(mode, value)
     JbSheet(stringResource(R.string.risk_title), onDismiss) {
         Segmented(
             listOf(Preview.Sizing.Pct to stringResource(R.string.risk_pct), Preview.Sizing.Amount to stringResource(R.string.risk_money), Preview.Sizing.Lots to stringResource(R.string.risk_lots)),
@@ -176,7 +165,10 @@ fun ChangeRiskSheet(vm: LogTradeViewModel, onDismiss: () -> Unit) {
             Preview.Sizing.Amount -> line?.riskPct?.let { stringResource(R.string.risk_money_companion, acc.accountCurrency, Format.pct(it), Format.money(equity, acc.accountCurrency, 0)) } ?: acc.accountCurrency
             Preview.Sizing.Lots -> stringResource(R.string.risk_lots_unit)
         }
-        InputField(value, { value = it }, big = true, suffix = companion, number = true, tag = "risk-value")
+        InputField(
+            value, { value = it }, big = true, suffix = companion, number = true, tag = "risk-value",
+            bigSize = 22, horizontalPadding = 14.dp, verticalPadding = 14.dp, shape = RoundedCornerShape(12.dp), suffixSize = 13,
+        )
         if (mode != Preview.Sizing.Lots) {
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -195,7 +187,7 @@ fun ChangeRiskSheet(vm: LogTradeViewModel, onDismiss: () -> Unit) {
                     val v = vm.variant()
                     Text(stringResource(R.string.risk_allows, v?.let { "${it.key} · ${it.name}" } ?: vm.setup()?.name ?: "", Format.moneyShort(limit, acc.accountCurrency)), style = text(12, color = if (line.riskAmount > limit) JbColors.loss else JbColors.sub))
                 }
-            } else Text(stringResource(R.string.log_risk_needs_prices), style = text(13, color = JbColors.dim))
+            } else Text(stringResource(if (vm.rateMissing) R.string.log_no_rate else R.string.log_risk_needs_prices), style = text(13, color = JbColors.dim))
         }
         PrimaryButton(
             line?.let { stringResource(R.string.risk_use, Format.lots(it.size)) } ?: stringResource(R.string.risk_use_none),
@@ -213,17 +205,17 @@ private val TIMEFRAMES = listOf("M1", "M5", "M15", "H1", "H4", "D1")
 fun ScreenshotTagSheet(shot: Shot, onSave: (String?) -> Unit, onMove: ((Int) -> Unit)?, onDismiss: () -> Unit) {
     val moments = listOf(stringResource(R.string.moment_before), stringResource(R.string.moment_entry), stringResource(R.string.moment_exit), stringResource(R.string.moment_review))
     val parts = shot.label?.split(" · ").orEmpty()
-    var timeframe by remember { mutableStateOf(parts.firstOrNull { it in TIMEFRAMES }) }
-    var moment by remember { mutableStateOf(parts.firstOrNull { it in moments }) }
+    var timeframe by rememberSaveable(shot.id) { mutableStateOf(parts.firstOrNull { it in TIMEFRAMES }) }
+    var moment by rememberSaveable(shot.id) { mutableStateOf(parts.firstOrNull { it in moments }) }
     JbSheet(stringResource(R.string.tag_title), onDismiss) {
         Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).background(JbColors.rail).border(1.dp, JbColors.border, RoundedCornerShape(12.dp))) {
             AsyncImage(shotModel(shot.path, shot.url, shot.id), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(120.dp))
         }
-        SectionLabel(stringResource(R.string.tag_timeframe), Modifier.padding(start = 0.dp))
+        SectionLabel(stringResource(R.string.tag_timeframe), indent = 0.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TIMEFRAMES.forEach { tf -> BoxChip(tf, timeframe == tf, { timeframe = if (timeframe == tf) null else tf }, Modifier.weight(1f)) }
         }
-        SectionLabel(stringResource(R.string.tag_moment), Modifier.padding(start = 0.dp))
+        SectionLabel(stringResource(R.string.tag_moment), indent = 0.dp)
         moments.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { m -> BoxChip(m, moment == m, { moment = if (moment == m) null else m }, Modifier.weight(1f)) }

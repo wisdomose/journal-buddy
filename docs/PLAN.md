@@ -55,7 +55,7 @@ added later, move them to one tokens file that generates each platform's theme.
 ### UX rules the owner asked for
 
 - **Log trade has two levels.**
-  - First level: pair, direction, entry, stop, target, setup, and a single risk line ("Risking 0.5% ($192) → 1.20 lots · 2.6R").
+  - First level: pair, direction, entry, stop, target, setup, and a single risk line ("$192 (0.5%) → 1.20 lots", then "2.6R planned · A's 0.5% · within limits").
   - Everything else sits in collapsed rows: rules checklist, screenshots & notes, state of mind, fees/time/session.
 - **Playbook variants.** A setup can have variants (A · Base, B, C…), each changing a rule or two. Log trade picks setup and variant together. Playbook shows a per-variant results table, and testing variants show a sample-size goal ("6 of 20 trades").
 - **Compare.** Compare 2–4 setups or variants side by side: an equity-in-R line per item by trade number, a metrics table with the best value marked, plain findings, and the rules that differ.
@@ -412,7 +412,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 - **Up:** one WorkManager chain (network-constrained, exponential backoff): trades (`PUT` with `If-Match` and `clientUpdatedAt`), then screenshots (upload URL, `PUT` the bytes with exactly the signed `Content-Type`, confirm), then reviews, then a sync down. Unsent writes to one item are merged into a single `PUT`. 401 stops and ends the session; 409 `version_conflict` saves the server's copy and keeps the phone's as the note; 429, 5xx and `fx_rate_unavailable` retry later; anything else marks the item failed, still shown as not synced.
 - **Online only:** editing or deleting a synced trade, accounts and their deposits, withdrawals and starting balance, setups, settings, passkeys, password and account deletion. They call the API, then sync down. The Dashboard, the Calendar month and a folder's trades come from their endpoints and are cached on the phone, so they still show offline what was last seen.
 - **Signing out** with unsynced trades warns first and deletes them only if the user goes on. The "session ended" screen counts them too.
-- **Previews:** the Log trade risk line is "Risking {pct} ({money}) → {lots} lots · {R}", from the app's calc copy with the stored instruments and FX rates. Screenshot labels are "{timeframe} · {moment}", e.g. "M15 · Entry".
+- **Previews:** the Log trade risk line is "{money} ({pct}) → {lots} lots" over "{R} planned · {limit} · within limits" ("{money} at risk → {lots} lots · {R} planned" with no setup), from the app's calc copy with the stored instruments and FX rates. Screenshot labels are "{timeframe} · {moment}", e.g. "M15 · Entry".
 - **Not in M3 (M4):** creating folders, the daily review screen, Analytics, Playbook, Compare, Reports, Search, CSV import and broker sources in Accounts. More lists only screens that exist.
 
 ## 10. Code generation

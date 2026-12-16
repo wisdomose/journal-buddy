@@ -54,6 +54,11 @@ abstract class E2eTest {
         waitTag("tab-log-trade")
     }
 
+    /** What a rotation does: the activity is destroyed and made again, with its saved state. */
+    protected fun recreate() {
+        scenario!!.recreate()
+    }
+
     protected fun s(@StringRes id: Int, vararg args: Any): String = context.getString(id, *args)
 
     protected fun waitFor(matcher: SemanticsMatcher, timeout: Long = 20_000) {

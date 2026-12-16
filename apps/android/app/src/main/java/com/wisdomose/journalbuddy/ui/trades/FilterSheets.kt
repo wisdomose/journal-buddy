@@ -72,7 +72,7 @@ fun FilterSheet(
             Text(stringResource(R.string.reset), style = text(14, FontWeight.Medium, JbColors.sub), modifier = Modifier.clickable(role = Role.Button) { f = TradeFilter(query = f.query) })
         },
     ) {
-        SectionLabel(stringResource(R.string.filter_result), Modifier.padding(start = 0.dp))
+        SectionLabel(stringResource(R.string.filter_result), indent = 0.dp)
         Segmented(
             listOf(
                 TradeFilter.Result.All to stringResource(R.string.filter_all),

@@ -164,7 +164,7 @@ private fun NewAccountSheet(vm: AccountsViewModel, onDone: (String) -> Unit, onD
     JbSheet(stringResource(R.string.accounts_new_manual), onDismiss) {
         vm.problem?.let { Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(it)) }
         InputField(name, { name = it }, label = stringResource(R.string.account_name), placeholder = stringResource(R.string.account_name_placeholder), tag = "account-name")
-        SectionLabel(stringResource(R.string.account_currency), Modifier.padding(start = 0.dp))
+        SectionLabel(stringResource(R.string.account_currency), indent = 0.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CURRENCIES.forEach { c -> BoxChip(c, currency == c, { currency = c }, Modifier.weight(1f)) }
         }

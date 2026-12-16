@@ -247,9 +247,12 @@
     <string name="log_target">Target</string>
     <string name="log_setup">Setup</string>
     <string name="log_adjust">Adjust</string>
-    <string name="risk_line">Risking %1$s (%2$s) → %3$s lots</string>
-    <string name="log_within_limits">Within limits</string>
-    <string name="log_over_limit">Over this setup\'s limit of %1$s</string>
+    <string name="risk_line">%1$s (%2$s) → %3$s lots</string>
+    <string name="risk_planned_r">%1$s planned</string>
+    <string name="log_limit_fixed">%1$s\'s fixed %2$s</string>
+    <string name="log_limit_pct">%1$s\'s %2$s</string>
+    <string name="log_within_limits">within limits</string>
+    <string name="log_over_limit">over the %1$s limit</string>
     <string name="log_risk_needs_prices">Enter entry and stop to size it.</string>
     <string name="log_no_rate">No exchange rate yet. Connect to get one.</string>
     <string name="log_risk_for_trade">Risk for this trade</string>
@@ -283,6 +286,8 @@
     <string name="log_save">Save trade</string>
     <string name="log_save_changes">Save changes</string>
     <string name="log_save_failed">Not saved</string>
+    <string name="log_shots_failed">Screenshots not added</string>
+    <string name="log_load_failed">Trade not loaded</string>
     <string name="log_read_only_offline">This trade has synced, so it can only be closed offline.</string>
     <string name="log_no_account_title">No account yet</string>
     <string name="log_no_account_sub">Add one in More → Accounts.</string>
@@ -296,7 +301,6 @@
     <string name="pair_none">Nothing matches.</string>
     <string name="setup_search">Find a setup</string>
     <string name="setup_variants_head">%1$s · %2$d variants</string>
-    <string name="setup_use">Base</string>
     <string name="variant_main">Main</string>
     <string name="variant_testing">Testing %1$d/%2$d</string>
     <string name="setup_no_setup">No setup (no rules or limits checked)</string>

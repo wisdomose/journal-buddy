@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wisdomose.journalbuddy.R
 import com.wisdomose.journalbuddy.ui.theme.JbColors
 import com.wisdomose.journalbuddy.ui.theme.JbMotion
@@ -104,8 +105,9 @@ fun Spinner(tint: Color, size: Dp) {
 private val BUTTON_ICON = 17.dp
 
 /**
- * Black, full-width, radius 12: the main action. Disabled shows at 40% like the frames. [busy] puts a
- * spinner in front of the label, in the icon's place when there is one; the button keeps its size.
+ * Black, full-width, radius 12: the main action. Disabled shows at 40% like the frames, or [muted] (tint2
+ * with a dim label, as Log trade's Save). [busy] puts a spinner in front of the label, in the icon's place
+ * when there is one; the button keeps its size.
  */
 @Composable
 fun PrimaryButton(
@@ -115,13 +117,17 @@ fun PrimaryButton(
     @DrawableRes icon: Int? = null,
     enabled: Boolean = true,
     busy: Boolean = false,
+    muted: Boolean = false,
+    textSize: Int = 15,
 ) {
     val active = enabled && !busy
+    val greyed = muted && !enabled && !busy
+    val ink = if (greyed) JbColors.dim else JbColors.onBlack
     Row(
         modifier
             .fillMaxWidth()
-            .alpha(if (enabled || busy) 1f else 0.4f)
-            .background(JbColors.black, JbShapes.button)
+            .alpha(if (enabled || busy || muted) 1f else 0.4f)
+            .background(if (greyed) JbColors.tint2 else JbColors.black, JbShapes.button)
             .clickable(enabled = active, role = Role.Button, onClick = onClick)
             .padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -129,9 +135,9 @@ fun PrimaryButton(
     ) {
         when {
             busy -> Spinner(JbColors.onBlack, BUTTON_ICON)
-            icon != null -> LucideIcon(icon, JbColors.onBlack, BUTTON_ICON)
+            icon != null -> LucideIcon(icon, ink, BUTTON_ICON)
         }
-        Text(text, style = JbType.button.copy(color = JbColors.onBlack))
+        Text(text, style = JbType.button.copy(color = ink, fontSize = textSize.sp))
     }
 }
 

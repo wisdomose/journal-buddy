@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -145,10 +146,10 @@ fun ListPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 @Composable
 fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(JbColors.border))
 
-/** The 11/500 dim caps label above a group: "FOLDERS". */
+/** The 11/500 dim caps label above a group: "FOLDERS". [indent] lines it up with a panel's rows; sheets use 0. */
 @Composable
-fun SectionLabel(label: String, modifier: Modifier = Modifier) =
-    Text(label.uppercase(), style = text(11, FontWeight.Medium, JbColors.dim), modifier = modifier.padding(start = 8.dp))
+fun SectionLabel(label: String, modifier: Modifier = Modifier, indent: Dp = 8.dp) =
+    Text(label.uppercase(), style = text(11, FontWeight.Medium, JbColors.dim), modifier = modifier.padding(start = indent))
 
 /** A row in a [ListPanel]: icon 18, title 14–15, optional sub, value and chevron. */
 @Composable
@@ -213,7 +214,7 @@ fun BoxChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
 
 /** Segmented control: tint2 track, the selected segment white with a border. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, fill: Boolean = true, segmentWidth: Dp? = null, size: Int = 13) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, fill: Boolean = true, segmentWidth: Dp? = null, size: Int = 13, segmentPadding: Dp = 8.dp) {
     Row(modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).background(JbColors.tint2, JbShapes.input).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
@@ -222,7 +223,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                     .background(if (on) JbColors.app else Color.Transparent, JbShapes.control)
                     .then(if (on) Modifier.border(1.dp, JbColors.border, JbShapes.control) else Modifier)
                     .clickable(role = Role.RadioButton) { onSelect(value) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = segmentPadding),
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = text(size, if (on) FontWeight.Medium else FontWeight.Normal, if (on) JbColors.text else JbColors.sub)) }
         }
@@ -287,7 +288,7 @@ fun SmallButton(label: String, onClick: () -> Unit, enabled: Boolean = true, fil
     Row(
         modifier.alpha(if (enabled) 1f else 0.4f).background(if (filled) JbColors.black else Color.Transparent, JbShapes.control)
             .then(if (filled) Modifier else Modifier.border(1.dp, JbColors.border, JbShapes.control))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 11.dp, vertical = 6.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -402,8 +403,8 @@ fun SearchBox(value: String, onValueChange: (String) -> Unit, placeholder: Strin
 }
 
 /**
- * A field from the Log trade and sheet frames: label 12/500 sub, then an input radius 10 that turns black
- * when focused. [big] is the 22–24/500 amount input with a [suffix] ("USD").
+ * A field from the Log trade and sheet frames: label 12/500 sub, then an input radius 10, padding 12, that
+ * turns black when focused. [big] is the [bigSize]/500 amount input with a [suffix] ("USD").
  */
 @Composable
 fun InputField(
@@ -422,10 +423,15 @@ fun InputField(
     @DrawableRes icon: Int? = null,
     error: Boolean = false,
     tag: String? = null,
+    bigSize: Int = 24,
+    horizontalPadding: Dp = 12.dp,
+    verticalPadding: Dp = 12.dp,
+    shape: Shape = JbShapes.input,
+    suffixSize: Int = if (big) 14 else 13,
 ) {
     val state = rememberSyncedTextFieldState(value, onValueChange)
     var focused by remember { mutableStateOf(false) }
-    val style = if (big) text(24, FontWeight.Medium) else text(size)
+    val style = if (big) text(bigSize, FontWeight.Medium) else text(size)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (label != null) Text(label, style = text(12, FontWeight.Medium, JbColors.sub))
         BasicTextField(
@@ -443,9 +449,9 @@ fun InputField(
                     else -> JbColors.border
                 }
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = minHeight).background(if (enabled) JbColors.app else JbColors.rail, JbShapes.input)
-                        .border(if (focused || error) 1.5.dp else 1.dp, color, JbShapes.input)
-                        .padding(horizontal = 12.dp, vertical = if (big) 12.dp else 11.dp),
+                    Modifier.fillMaxWidth().heightIn(min = minHeight).background(if (enabled) JbColors.app else JbColors.rail, shape)
+                        .border(if (focused || error) 1.5.dp else 1.dp, color, shape)
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                 ) {
@@ -454,7 +460,7 @@ fun InputField(
                         if (state.text.isEmpty()) Text(placeholder, style = style.copy(color = JbColors.dim), maxLines = 1)
                         inner()
                     }
-                    if (suffix != null) Text(suffix, style = text(if (big) 14 else 13, color = JbColors.sub))
+                    if (suffix != null) Text(suffix, style = text(suffixSize, color = JbColors.sub))
                 }
             },
         )
@@ -468,7 +474,7 @@ fun PickerField(value: String, onClick: () -> Unit, modifier: Modifier = Modifie
         if (label != null) Text(label, style = text(12, FontWeight.Medium, JbColors.sub))
         Row(
             Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f).border(1.dp, JbColors.border, JbShapes.input).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

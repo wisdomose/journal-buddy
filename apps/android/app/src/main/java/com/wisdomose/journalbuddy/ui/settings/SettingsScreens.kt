@@ -273,7 +273,7 @@ private fun UnitsSheet(vm: SettingsViewModel, s: SettingsDto, onDismiss: () -> U
                 OptionRow(stringResource(title), s.displayUnit.value == u.value, { vm.put(unit = u, onDone = {}) }, first = i == 0, sub = stringResource(sub), radio = true)
             }
         }
-        SectionLabel(stringResource(R.string.settings_base_currency), Modifier.padding(start = 0.dp))
+        SectionLabel(stringResource(R.string.settings_base_currency), indent = 0.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             BASES.forEach { b -> BoxChip(b, s.baseCurrency == b, { vm.put(base = b, onDone = {}) }, Modifier.weight(1f)) }
         }

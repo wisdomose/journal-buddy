@@ -17,12 +17,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -34,10 +36,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -48,6 +52,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.wisdomose.journalbuddy.R
+import com.wisdomose.journalbuddy.data.UuidV7
 import com.wisdomose.journalbuddy.data.sync.Syncer
 import com.wisdomose.journalbuddy.ui.accounts.AccountDetailScreen
 import com.wisdomose.journalbuddy.ui.accounts.AccountsScreen
@@ -86,8 +91,41 @@ import kotlinx.serialization.Serializable
 @Serializable data object ChangePasswordRoute
 @Serializable data class FolderRoute(val id: String)
 
-/** What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. */
-data class LogTradeRequest(val editId: String? = null, val copyOf: String? = null)
+/**
+ * What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. [opening] tells two
+ * openings apart, so each gets its own form.
+ */
+data class LogTradeRequest(val editId: String? = null, val copyOf: String? = null, val opening: String = UuidV7.new()) {
+    companion object {
+        /** Keeps the open sheet through rotation and other configuration changes. */
+        val Saver: Saver<LogTradeRequest?, Any> = listSaver(
+            save = { r -> if (r == null) emptyList() else listOf(r.opening, r.editId.orEmpty(), r.copyOf.orEmpty()) },
+            restore = { v -> if (v.size < 3) null else LogTradeRequest(v[1].ifEmpty { null }, v[2].ifEmpty { null }, v[0]) },
+        )
+    }
+}
+
+/**
+ * Holds the form of each open Log trade sheet outside the composition, so it lives through rotation; a
+ * sheet's form is cleared when the sheet closes, and all of them when the signed-in app goes away.
+ */
+class SheetForms : ViewModel() {
+    private val stores = mutableMapOf<String, ViewModelStore>()
+
+    fun owner(key: String): ViewModelStoreOwner {
+        val store = stores.getOrPut(key) { ViewModelStore() }
+        return object : ViewModelStoreOwner { override val viewModelStore = store }
+    }
+
+    fun clear(key: String) {
+        stores.remove(key)?.clear()
+    }
+
+    override fun onCleared() {
+        stores.values.forEach { it.clear() }
+        stores.clear()
+    }
+}
 
 /** Things any signed-in screen can ask of the shell. */
 class ShellActions(
@@ -118,7 +156,8 @@ private fun NavDestination.isTabRoot() =
 fun MainShell(onSignedOut: () -> Unit, onAddPasskey: () -> Unit) {
     val container = appContainer()
     val nav = rememberNavController()
-    var logTrade by remember { mutableStateOf<LogTradeRequest?>(null) }
+    var logTrade by rememberSaveable(stateSaver = LogTradeRequest.Saver) { mutableStateOf<LogTradeRequest?>(null) }
+    val forms = viewModel { SheetForms() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LaunchedEffect(Unit) {
@@ -162,11 +201,11 @@ fun MainShell(onSignedOut: () -> Unit, onAddPasskey: () -> Unit) {
             }
         }
         logTrade?.let { request ->
-            // Each opening gets its own model, cleared with the sheet.
-            val owner = remember(request) { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
-            DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+            // Each opening gets its own form, kept through rotation and cleared when the sheet closes.
+            val owner = remember(request.opening) { forms.owner(request.opening) }
+            val close = { forms.clear(request.opening); logTrade = null }
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                LogTradeSheet(request, onDismiss = { logTrade = null }, onSaved = { logTrade = null })
+                LogTradeSheet(request, onDismiss = close, onSaved = close)
             }
         }
     }

@@ -35,10 +35,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,18 +50,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.wisdomose.journalbuddy.R
+import com.wisdomose.journalbuddy.api.models.LimitsDto
 import com.wisdomose.journalbuddy.calc.Preview
 import com.wisdomose.journalbuddy.calc.Sessions
 import com.wisdomose.journalbuddy.calc.TradeMath
-import com.wisdomose.journalbuddy.data.journal.SaveRefused
 import com.wisdomose.journalbuddy.ui.Format
 import com.wisdomose.journalbuddy.ui.appContainer
 import com.wisdomose.journalbuddy.ui.components.Banner
 import com.wisdomose.journalbuddy.ui.components.BannerKind
 import com.wisdomose.journalbuddy.ui.components.Chip
+import com.wisdomose.journalbuddy.ui.components.Divider
 import com.wisdomose.journalbuddy.ui.components.InputField
 import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.LucideIcon
@@ -77,29 +76,27 @@ import com.wisdomose.journalbuddy.ui.main.AccountSheet
 import com.wisdomose.journalbuddy.ui.main.LogTradeRequest
 import com.wisdomose.journalbuddy.ui.main.sessionLabel
 import com.wisdomose.journalbuddy.ui.theme.JbColors
-import com.wisdomose.journalbuddy.ui.theme.JbShapes
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneOffset
 
 private enum class Section { Rules, Shots, Mood, Fees }
 
+/** The pickers that open over the sheet. */
+private enum class Picker { Account, Pair, Setup, Risk }
+
 /**
  * `Mobile — Log trade` and its No-setup states: a full-height bottom sheet. First level: pair, direction,
  * prices, the setup card with the risk line. Second level: the collapsed rows, each opening in place.
+ * Which rows and pickers are open is kept through rotation, like the form itself (see `SheetForms`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val vm = containerViewModel { LogTradeViewModel(it, request) }
-    val accounts by vm.accounts.collectAsStateWithLifecycle()
-    val instruments by vm.instruments.collectAsStateWithLifecycle()
-    val setups by vm.setups.collectAsStateWithLifecycle()
-    LaunchedEffect(accounts, instruments, setups) { vm.refreshLine() }
 
-    var sheet by remember { mutableStateOf<String?>(null) }
-    var open by remember { mutableStateOf<Section?>(null) }
-    var tagging by remember { mutableStateOf<Shot?>(null) }
+    var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
+    var open by rememberSaveable { mutableStateOf<Section?>(null) }
+    var taggingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = { vm.discard(); onDismiss() },
@@ -112,35 +109,26 @@ fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -
         Column(Modifier.fillMaxWidth().fillMaxHeight().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(if (vm.editing) R.string.log_edit_title else R.string.log_title), style = text(19, FontWeight.Medium), modifier = Modifier.weight(1f))
-                vm.account()?.let { AccountPill(it.name, onClick = { sheet = "account" }, size = 12) }
+                vm.account()?.let { AccountPill(it.name, onClick = { picker = Picker.Account }, size = 12) }
             }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (!vm.ready) return@Column
-                if (accounts.isEmpty()) {
+                if (vm.accounts.isEmpty()) {
                     Banner(BannerKind.Info, JbIcons.wallet, stringResource(R.string.log_no_account_title), stringResource(R.string.log_no_account_sub))
                     return@Column
                 }
-                vm.error?.let {
-                    Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.log_save_failed), stringResource(when (it) {
-                        SaveRefused.Reason.ReadOnlyOffline -> R.string.log_read_only_offline
-                        SaveRefused.Reason.NoAccount -> R.string.log_no_account_title
-                        SaveRefused.Reason.NoInstrument -> R.string.log_pick_pair
-                    }))
-                }
-                PickerField(vm.instrument()?.symbol ?: stringResource(R.string.log_pick_pair), { sheet = "pair" }, Modifier.testTag("log-pair"), label = stringResource(R.string.log_pair), placeholder = vm.instrument() == null)
-                Segmented(
-                    listOf(TradeMath.Direction.LONG to stringResource(R.string.direction_long), TradeMath.Direction.SHORT to stringResource(R.string.direction_short)),
-                    vm.direction, { vm.direction = it }, size = 15,
-                )
+                vm.error?.let { ErrorBanner(it) }
+                PickerField(vm.instrument()?.symbol ?: stringResource(R.string.log_pick_pair), { picker = Picker.Pair }, Modifier.testTag("log-pair"), label = stringResource(R.string.log_pair), placeholder = vm.instrument() == null)
+                DirectionToggle(vm.direction) { vm.direction = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     InputField(vm.entry, { vm.entry = it }, Modifier.weight(1f), label = stringResource(R.string.log_entry), number = true, tag = "log-entry")
                     InputField(vm.stop, { vm.stop = it }, Modifier.weight(1f), label = stringResource(R.string.log_stop), number = true, tag = "log-stop")
                     InputField(vm.target, { vm.target = it }, Modifier.weight(1f), label = stringResource(R.string.log_target), number = true, tag = "log-target")
                 }
-                SetupCard(vm, onChange = { sheet = "setup" }, onAdjust = { sheet = "risk" })
+                SetupCard(vm, onChange = { picker = Picker.Setup }, onAdjust = { picker = Picker.Risk })
                 Column {
                     Text(stringResource(R.string.log_details), style = text(12, FontWeight.Medium, JbColors.sub))
                     if (vm.setup() != null) {
@@ -151,7 +139,7 @@ fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -
                     DetailRow(JbIcons.images, stringResource(R.string.log_shots_notes), if (vm.shots.isEmpty()) stringResource(R.string.log_add_charts) else pluralStringResource(R.plurals.shots_count, vm.shots.size, vm.shots.size), open == Section.Shots) {
                         open = if (open == Section.Shots) null else Section.Shots
                     }
-                    AnimatedVisibility(open == Section.Shots) { ShotsAndNotes(vm, onTag = { tagging = it }) }
+                    AnimatedVisibility(open == Section.Shots) { ShotsAndNotes(vm, onTag = { taggingId = it.id }) }
                     DetailRow(JbIcons.smile, stringResource(R.string.log_state_of_mind), vm.tagIds.size.takeIf { it > 0 }?.toString(), open == Section.Mood) { open = if (open == Section.Mood) null else Section.Mood }
                     AnimatedVisibility(open == Section.Mood) { StateOfMind(vm) }
                     DetailRow(JbIcons.receipt, stringResource(R.string.log_fees_time), stringResource(R.string.log_auto), open == Section.Fees) { open = if (open == Section.Fees) null else Section.Fees }
@@ -159,13 +147,15 @@ fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -
                 }
             }
             Column(Modifier.fillMaxWidth().background(JbColors.app)) {
-                com.wisdomose.journalbuddy.ui.components.Divider()
+                Divider()
                 Box(Modifier.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp)) {
                     PrimaryButton(
                         stringResource(if (vm.editing) R.string.log_save_changes else R.string.log_save),
                         onClick = { vm.save(onSaved) },
                         enabled = vm.canSave,
                         busy = vm.saving,
+                        muted = true,
+                        textSize = 16,
                         modifier = Modifier.testTag("log-save"),
                     )
                 }
@@ -173,29 +163,70 @@ fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -
         }
     }
 
-    when (sheet) {
-        "account" -> AccountSheet(accounts, vm.accountId, onSelect = { vm.accountId = it; sheet = null }, onDismiss = { sheet = null })
-        "pair" -> PickPairSheet(instruments, vm.recentSymbols.collectAsStateWithLifecycle().value, vm.instrumentId, onPick = { vm.instrumentId = it; sheet = null }, onDismiss = { sheet = null })
-        "setup" -> SetupSheet(setups, vm.setupId, vm.variant()?.id, onPick = { s, v -> vm.chooseSetup(s, v); sheet = null }, onDismiss = { sheet = null })
-        "risk" -> ChangeRiskSheet(vm, onDismiss = { sheet = null })
+    when (picker) {
+        Picker.Account -> AccountSheet(vm.accounts, vm.accountId, onSelect = { vm.accountId = it; picker = null }, onDismiss = { picker = null })
+        Picker.Pair -> PickPairSheet(vm.instruments, vm.recentSymbols, vm.instrumentId, onPick = { vm.instrumentId = it; picker = null }, onDismiss = { picker = null })
+        Picker.Setup -> SetupSheet(vm.setups, vm.setupId, vm.variant()?.id, onPick = { s, v -> vm.chooseSetup(s, v); picker = null }, onDismiss = { picker = null })
+        Picker.Risk -> ChangeRiskSheet(vm, onDismiss = { picker = null })
+        null -> Unit
     }
-    tagging?.let { shot -> ScreenshotTagSheet(shot, onSave = { vm.label(shot, it); tagging = null }, onMove = { vm.move(shot, it) }, onDismiss = { tagging = null }) }
+    vm.shots.firstOrNull { it.id == taggingId }?.let { shot ->
+        ScreenshotTagSheet(shot, onSave = { vm.label(shot, it); taggingId = null }, onMove = { vm.move(shot, it) }, onDismiss = { taggingId = null })
+    }
 }
 
-/** The risk line in words: "Risking 0.5% ($192) → 1.20 lots · 2.6R". */
 @Composable
-fun riskLine(vm: LogTradeViewModel): String? {
-    val l = vm.line ?: return null
-    val acc = vm.account() ?: return null
-    val base = stringResource(R.string.risk_line, Format.pct(l.riskPct), Format.moneyShort(l.riskAmount, acc.accountCurrency), Format.lots(l.size))
-    return l.plannedR?.let { "$base · ${Format.r(it, signed = false)}" } ?: base
+private fun ErrorBanner(error: LogError) {
+    if (error == LogError.LoadFailed) {
+        Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(R.string.log_load_failed))
+        return
+    }
+    val (title, body) = when (error) {
+        LogError.LoadFailed -> return
+        LogError.ReadOnlyOffline -> R.string.log_save_failed to R.string.log_read_only_offline
+        LogError.NoAccount -> R.string.log_save_failed to R.string.log_no_account_title
+        LogError.NoInstrument -> R.string.log_save_failed to R.string.log_pick_pair
+        LogError.SaveFailed -> R.string.log_save_failed to R.string.try_again
+        LogError.ShotsFailed -> R.string.log_shots_failed to R.string.try_again
+    }
+    Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(title), stringResource(body))
 }
+
+/** The frames' Long / Short switch: tint track, the chosen side black. */
+@Composable
+private fun DirectionToggle(selected: TradeMath.Direction, onSelect: (TradeMath.Direction) -> Unit) {
+    val track = RoundedCornerShape(10.dp)
+    val segment = RoundedCornerShape(8.dp)
+    Row(
+        Modifier.fillMaxWidth().background(JbColors.tint, track).border(1.dp, JbColors.border, track).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        listOf(TradeMath.Direction.LONG to R.string.direction_long, TradeMath.Direction.SHORT to R.string.direction_short).forEach { (direction, label) ->
+            val on = direction == selected
+            Box(
+                Modifier.weight(1f).background(if (on) JbColors.black else Color.Transparent, segment)
+                    .clickable(role = Role.RadioButton) { onSelect(direction) }.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(label), style = text(15, FontWeight.Medium, if (on) JbColors.onBlack else JbColors.sub)) }
+        }
+    }
+}
+
+/** "$150 (0.39%) → 0.93 lots" on the setup card; "$192 at risk → 1.20 lots · 2.6R planned" without a setup. */
+@Composable
+private fun riskMain(vm: LogTradeViewModel, line: Preview.Line): String {
+    val currency = vm.account()?.accountCurrency.orEmpty()
+    return stringResource(R.string.risk_line, Format.moneyShort(line.riskAmount, currency), Format.pct(line.riskPct), Format.lots(line.size))
+}
+
+@Composable
+private fun plannedR(line: Preview.Line): String? = line.plannedR?.let { stringResource(R.string.risk_planned_r, Format.r(it, signed = false)) }
 
 @Composable
 private fun SetupCard(vm: LogTradeViewModel, onChange: () -> Unit, onAdjust: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val setup = vm.setup()
-    Column(Modifier.fillMaxWidth().border(1.dp, JbColors.border, shape)) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(JbColors.app).border(1.dp, JbColors.border, shape)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(R.string.log_setup), style = text(12, color = JbColors.dim))
@@ -207,9 +238,9 @@ private fun SetupCard(vm: LogTradeViewModel, onChange: () -> Unit, onAdjust: () 
             }
             SmallButton(stringResource(R.string.change), onChange, modifier = Modifier.testTag("log-change-setup"))
         }
+        Divider()
         Column(
-            Modifier.fillMaxWidth().background(JbColors.rail, RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)).border(0.dp, Color.Transparent)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(JbColors.rail).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (setup == null) NoSetupRisk(vm) else SetupRisk(vm, onAdjust)
@@ -231,24 +262,40 @@ private fun VariantPill(key: String, name: String) {
     }
 }
 
+/** With a setup: the risk line, then planned R, the setup's limit and whether this is within it. */
 @Composable
 private fun SetupRisk(vm: LogTradeViewModel, onAdjust: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         LucideIcon(JbIcons.calculator, JbColors.sub, 18.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val line = riskLine(vm)
-            Text(line ?: stringResource(if (vm.rateMissing) R.string.log_no_rate else R.string.log_risk_needs_prices), style = text(if (line != null) 15 else 13, if (line != null) FontWeight.Medium else FontWeight.Normal, if (line != null) JbColors.text else JbColors.dim), modifier = Modifier.testTag("risk-line"))
-            if (line != null) {
+            val line = vm.line
+            if (line == null) {
+                Text(stringResource(if (vm.rateMissing) R.string.log_no_rate else R.string.log_risk_needs_prices), style = text(13, color = JbColors.dim), modifier = Modifier.testTag("risk-line"))
+            } else {
+                Text(riskMain(vm, line), style = text(15, FontWeight.Medium), modifier = Modifier.testTag("risk-line"))
                 val over = vm.overLimit()
-                val acc = vm.account()!!
+                val currency = vm.account()?.accountCurrency.orEmpty()
+                val limit = limitLabel(vm)
+                val verdict = if (over != null) stringResource(R.string.log_over_limit, Format.moneyShort(over, currency)) else stringResource(R.string.log_within_limits)
                 Text(
-                    if (over != null) stringResource(R.string.log_over_limit, Format.moneyShort(over, acc.accountCurrency)) else stringResource(R.string.log_within_limits),
+                    // Over the limit, the verdict names it already.
+                    listOfNotNull(plannedR(line), limit.takeIf { over == null }, verdict).joinToString(" · "),
                     style = text(12, color = if (over != null) JbColors.loss else JbColors.dim),
                 )
             }
         }
         Text(stringResource(R.string.log_adjust), style = text(13, color = JbColors.sub), modifier = Modifier.clickable(role = Role.Button, onClick = onAdjust).testTag("log-adjust"))
     }
+}
+
+/** The setup's limit in a few words: "B's fixed $150", "A's 0.5%". */
+@Composable
+private fun limitLabel(vm: LogTradeViewModel): String? {
+    val l = vm.limits() ?: return null
+    val key = vm.variant()?.key ?: vm.setup()?.name ?: return null
+    val value = l.riskValue.decimalOrNull() ?: return null
+    return if (l.riskMode == LimitsDto.RiskMode.amount) stringResource(R.string.log_limit_fixed, key, Format.moneyShort(value, vm.account()?.accountCurrency.orEmpty()))
+    else stringResource(R.string.log_limit_pct, key, Format.pct(value))
 }
 
 /** No setup: "Risk for this trade", % or $, required before saving. */
@@ -258,18 +305,23 @@ private fun NoSetupRisk(vm: LogTradeViewModel) {
     Text(stringResource(R.string.log_risk_for_trade), style = text(13, FontWeight.Medium, JbColors.sub))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         val mode = if (vm.sizing == Preview.Sizing.Lots) Preview.Sizing.Pct else vm.sizing
-        Segmented(listOf(Preview.Sizing.Pct to "%", Preview.Sizing.Amount to "$"), mode, { vm.useSize(it, vm.sizeValue) }, fill = false, segmentWidth = 40.dp, size = 14)
+        Segmented(listOf(Preview.Sizing.Pct to "%", Preview.Sizing.Amount to "$"), mode, { vm.useSize(it, vm.sizeValue) }, fill = false, segmentWidth = 40.dp, size = 14, segmentPadding = 9.dp)
         InputField(
             vm.sizeValue, { vm.useSize(mode, it) }, Modifier.weight(1f),
             placeholder = stringResource(R.string.log_risk_placeholder),
             suffix = acc?.let { if (mode == Preview.Sizing.Pct) stringResource(R.string.log_pct_of, Format.money(it.equity, it.accountCurrency, 0)) else it.accountCurrency },
             number = true,
+            horizontalPadding = 14.dp,
             tag = "log-risk",
         )
     }
-    val line = riskLine(vm)
-    if (line != null) Text(line, style = text(13, FontWeight.Medium), modifier = Modifier.testTag("risk-line"))
-    else Text(stringResource(if (vm.rateMissing) R.string.log_no_rate else R.string.log_risk_needed), style = text(13, color = JbColors.dim))
+    val line = vm.line
+    if (line != null) {
+        val main = stringResource(R.string.risk_result, Format.moneyShort(line.riskAmount, acc?.accountCurrency.orEmpty()), Format.lots(line.size))
+        Text(listOfNotNull(main, plannedR(line)).joinToString(" · "), style = text(13, FontWeight.Medium), modifier = Modifier.testTag("risk-line"))
+    } else {
+        Text(stringResource(if (vm.rateMissing) R.string.log_no_rate else R.string.log_risk_needed), style = text(13, color = JbColors.dim))
+    }
 }
 
 @Composable
@@ -284,7 +336,7 @@ private fun DetailRow(icon: Int, title: String, value: String?, open: Boolean, o
         if (value != null) Text(value, style = text(13, color = JbColors.dim))
         LucideIcon(if (open) JbIcons.chevronDown else JbIcons.chevronRight, JbColors.dim, 15.dp)
     }
-    com.wisdomose.journalbuddy.ui.components.Divider()
+    Divider()
 }
 
 @Composable
@@ -363,7 +415,7 @@ fun shotModel(path: String?, url: String?, id: String): Any? {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StateOfMind(vm: LogTradeViewModel) {
-    val tags by vm.tags.collectAsStateWithLifecycle()
+    val tags = vm.tags
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(true to R.string.log_before_trade, false to R.string.log_mistakes).forEach { (mood, title) ->
             val list = tags.filter { it.isMood() == mood }
@@ -380,7 +432,7 @@ private fun StateOfMind(vm: LogTradeViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeesTime(vm: LogTradeViewModel) {
-    var picking by remember { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PickerField(vm.openedDate?.let(Format::date) ?: "", { picking = true }, Modifier.weight(1f), label = stringResource(R.string.log_opened_on), icon = JbIcons.calendar)
@@ -408,6 +460,3 @@ private fun FeesTime(vm: LogTradeViewModel) {
         ) { DatePicker(state) }
     }
 }
-
-/** Is [value] a number the inputs accept. */
-internal fun String.decimalOrNull(): BigDecimal? = trim().replace(",", "").takeIf { it.isNotEmpty() }?.let { runCatching { BigDecimal(it) }.getOrNull() }
