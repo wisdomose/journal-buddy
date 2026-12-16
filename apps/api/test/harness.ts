@@ -5,7 +5,7 @@ import { Redis } from "ioredis";
 import pg from "pg";
 import { expect } from "vitest";
 import { createApp } from "../src/app.js";
-import { Mailer, type OutgoingEmail } from "../src/auth/email/mailer.js";
+import { TestMailbox } from "../src/auth/email/test-mailbox.js";
 import { loadEnv, type Env } from "../src/config/env.js";
 import { runMigrations } from "../src/db/migrate.js";
 
@@ -13,22 +13,8 @@ import { runMigrations } from "../src/db/migrate.js";
 export const TEST_CERT_SHA256 =
   "14:6D:E9:83:C5:73:06:50:D8:EE:B9:95:2F:34:FC:64:16:A0:83:42:E6:1D:BE:A8:8A:04:96:B2:3F:CF:44:E5";
 
-export class RecordingMailer extends Mailer {
-  readonly sent: OutgoingEmail[] = [];
-  send(email: OutgoingEmail): Promise<void> {
-    this.sent.push(email);
-    return Promise.resolve();
-  }
-  /** The newest email to `to`, with the code and link it carries. */
-  latestTo(to: string) {
-    const email = this.sent.findLast((e) => e.to === to);
-    if (!email) throw new Error(`No email sent to ${to}`);
-    const code = /Your code: (\d{3}) (\d{3})/.exec(email.text);
-    const link = /https:\/\/\S+\/auth\/(?:verify|reset)\?\S+/.exec(email.text);
-    if (!code || !link) throw new Error("Email has no code or link");
-    return { email, code: `${code[1]}${code[2]}`, link: link[0] };
-  }
-}
+/** The app's own test mailbox, which keeps every email; tests read codes and links from it. */
+export class RecordingMailer extends TestMailbox {}
 
 /**
  * Stands in for api.frankfurter.dev, so no test reaches the real service. `/v2/currencies` lists

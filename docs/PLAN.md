@@ -405,6 +405,16 @@ Session hours are not stored: they are built into the calculation module (§5).
 - The cursor is opaque. One the server didn't make answers 400 `bad_cursor`; the app then starts again with a first sync.
 - Known gap: a review's day totals for a day a trade moved away from are resent only when that day's review or one of its trades changes; the app recomputes day totals from its trades.
 
+**Settled at M3 (Android):**
+
+- **Store:** Room keeps each server object whole as its JSON (`body`), with the columns lists filter and sort on beside it. Every write made on the phone is an outbox row (its kind, its body, the server version it started from, pending, sent or failed), and the item it changes shows as not synced until the server answers. After a 409 the phone's version is kept as a conflict note beside the trade. Screenshots keep their local file and upload step.
+- **Down:** pages of `GET /sync`, each applied in one Room transaction (changes, then tombstones, then the cursor). A pending item is never overwritten by a page. It runs when the app opens, on pull-to-refresh, after every successful upload, every 5 minutes while the app is in front, and when the connection comes back. The first sync shows its progress. `bad_cursor` starts a first sync again.
+- **Up:** one WorkManager chain (network-constrained, exponential backoff): trades (`PUT` with `If-Match` and `clientUpdatedAt`), then screenshots (upload URL, `PUT` the bytes with exactly the signed `Content-Type`, confirm), then reviews, then a sync down. Unsent writes to one item are merged into a single `PUT`. 401 stops and ends the session; 409 `version_conflict` saves the server's copy and keeps the phone's as the note; 429, 5xx and `fx_rate_unavailable` retry later; anything else marks the item failed, still shown as not synced.
+- **Online only:** editing or deleting a synced trade, accounts and their deposits, withdrawals and starting balance, setups, settings, passkeys, password and account deletion. They call the API, then sync down. The Dashboard, the Calendar month and a folder's trades come from their endpoints and are cached on the phone, so they still show offline what was last seen.
+- **Signing out** with unsynced trades warns first and deletes them only if the user goes on. The "session ended" screen counts them too.
+- **Previews:** the Log trade risk line is "Risking {pct} ({money}) → {lots} lots · {R}", from the app's calc copy with the stored instruments and FX rates. Screenshot labels are "{timeframe} · {moment}", e.g. "M15 · Entry".
+- **Not in M3 (M4):** creating folders, the daily review screen, Analytics, Playbook, Compare, Reports, Search, CSV import and broker sources in Accounts. More lists only screens that exist.
+
 ## 10. Code generation
 
 - The API emits `openapi/openapi.json` from @nestjs/swagger (a script, run in CI too).
@@ -435,6 +445,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 
 - **API:** typecheck, lint, tests (including `spec/calc-cases`), build.
 - **Android:** unit tests (including `spec/calc-cases`) and a release APK.
+- **Android end to end** (`android-e2e.yml`; pushes to `main`, pull requests touching `apps/**`): Postgres, Redis and s3mock as services, the API built and started from source with `NODE_ENV=test`, and the instrumented Compose tests on an emulator against the `e2e` build type (the debug build with `BASE_URL` `http://10.0.2.2:3000`; plain HTTP is allowed only there, only to that host). `NODE_ENV=test` keeps emails in a test mailbox and serves the latest code at `GET /api/v1/test/mailbox/latest?to=` (left out of OpenAPI); in production neither exists, and an API test proves it. Unit tests run on the build type `-PtestBuildType` names (debug unless the end-to-end run passes `e2e`), as AGP 9 runs them only for that one.
 - **Code generation:** a drift check for `openapi.json` and the Kotlin client.
 - **Images:** on pushes to `main`, CI also publishes `ghcr.io/wisdomose/journal-buddy-api:latest` and `:<sha>`. Coolify can deploy that image or build `apps/api/Dockerfile` itself.
 - **APK:** CI signs the release APK with the release key from repository secrets (debug key without them), prints its certificate SHA-256, and uploads it unzipped as `journal-buddy.apk` for 14 days.

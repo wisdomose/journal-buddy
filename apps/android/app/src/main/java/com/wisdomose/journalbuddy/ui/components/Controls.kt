@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
@@ -205,6 +206,8 @@ fun LabeledField(
     enabled: Boolean = true,
     trailingLabel: (@Composable () -> Unit)? = null,
     imeAction: ImeAction = ImeAction.Next,
+    /** Test tag on the text field itself, for the end-to-end tests. */
+    tag: String? = null,
 ) {
     val state = rememberSyncedTextFieldState(value, onValueChange)
     var focused by remember { mutableStateOf(false) }
@@ -240,6 +243,7 @@ fun LabeledField(
     }
     val textStyle = JbType.input.copy(color = if (enabled) JbColors.text else JbColors.sub)
     val fieldModifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
+        .then(if (tag != null) Modifier.testTag(tag) else Modifier)
     Column(modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = JbType.label.copy(color = if (highlightError) JbColors.loss else JbColors.sub))

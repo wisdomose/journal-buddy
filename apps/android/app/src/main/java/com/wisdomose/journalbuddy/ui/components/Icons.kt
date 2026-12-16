@@ -36,6 +36,42 @@ object JbIcons {
     val cloudUpload = Lucide.drawable.lucide_ic_cloud_upload
     val plus = Lucide.drawable.lucide_ic_plus
     val logOut = Lucide.drawable.lucide_ic_log_out
+    val layoutGrid = Lucide.drawable.lucide_ic_layout_grid
+    val list = Lucide.drawable.lucide_ic_list
+    val calendar = Lucide.drawable.lucide_ic_calendar
+    val menu = Lucide.drawable.lucide_ic_menu
+    val search = Lucide.drawable.lucide_ic_search
+    val slidersHorizontal = Lucide.drawable.lucide_ic_sliders_horizontal
+    val arrowUpRight = Lucide.drawable.lucide_ic_arrow_up_right
+    val arrowDownRight = Lucide.drawable.lucide_ic_arrow_down_right
+    val arrowDownLeft = Lucide.drawable.lucide_ic_arrow_down_left
+    val chevronDown = Lucide.drawable.lucide_ic_chevron_down
+    val chevronRight = Lucide.drawable.lucide_ic_chevron_right
+    val calculator = Lucide.drawable.lucide_ic_calculator
+    val listChecks = Lucide.drawable.lucide_ic_list_checks
+    val images = Lucide.drawable.lucide_ic_images
+    val smile = Lucide.drawable.lucide_ic_smile
+    val receipt = Lucide.drawable.lucide_ic_receipt
+    val check = Lucide.drawable.lucide_ic_check
+    val x = Lucide.drawable.lucide_ic_x
+    val wallet = Lucide.drawable.lucide_ic_wallet
+    val settings2 = Lucide.drawable.lucide_ic_settings_2
+    val circleSlash = Lucide.drawable.lucide_ic_circle_slash
+    val ellipsis = Lucide.drawable.lucide_ic_ellipsis
+    val pencil = Lucide.drawable.lucide_ic_pencil
+    val trash2 = Lucide.drawable.lucide_ic_trash_2
+    val folder = Lucide.drawable.lucide_ic_folder
+    val globe = Lucide.drawable.lucide_ic_globe
+    val clock = Lucide.drawable.lucide_ic_clock
+    val ruler = Lucide.drawable.lucide_ic_ruler
+    val dollarSign = Lucide.drawable.lucide_ic_dollar_sign
+    val mail = Lucide.drawable.lucide_ic_mail
+    val lock = Lucide.drawable.lucide_ic_lock
+    val laptop = Lucide.drawable.lucide_ic_laptop
+    val cloudOff = Lucide.drawable.lucide_ic_cloud_off
+    val clipboardCheck = Lucide.drawable.lucide_ic_clipboard_check
+    val imagePlus = Lucide.drawable.lucide_ic_image_plus
+    val copy = Lucide.drawable.lucide_ic_copy
 }
 
 @Composable

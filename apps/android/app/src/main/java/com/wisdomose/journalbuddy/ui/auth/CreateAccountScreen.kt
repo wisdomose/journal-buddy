@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -92,7 +93,7 @@ fun CreateAccountScreen(onBack: () -> Unit, onCreated: (email: String) -> Unit, 
             },
         )
 
-        LabeledField(stringResource(R.string.field_name), vm.name, { vm.name = it }, placeholder = stringResource(R.string.placeholder_name), enabled = !vm.creating)
+        LabeledField(stringResource(R.string.field_name), vm.name, { vm.name = it }, placeholder = stringResource(R.string.placeholder_name), enabled = !vm.creating, tag = "create-name")
         LabeledField(
             stringResource(R.string.field_email), vm.email, { vm.email = it },
             kind = FieldKind.Email,
@@ -100,12 +101,14 @@ fun CreateAccountScreen(onBack: () -> Unit, onCreated: (email: String) -> Unit, 
             error = if (vm.problem == CreateProblem.InvalidEmail) stringResource(R.string.error_invalid_email) else null,
             highlightError = vm.problem == CreateProblem.InvalidEmail || vm.problem == CreateProblem.EmailInUse,
             enabled = !vm.creating,
+            tag = "create-email",
         )
         LabeledField(
             stringResource(R.string.field_password), vm.password, { vm.password = it },
             kind = FieldKind.Password,
             error = if (tooShort) stringResource(R.string.error_password_too_short) else null,
             imeAction = ImeAction.Done,
+            tag = "create-password",
         )
         // The design also lists "Not a common password"; the API doesn't check that (no breached-password
         // plugin is in the plan), so the app doesn't claim it.
@@ -117,6 +120,7 @@ fun CreateAccountScreen(onBack: () -> Unit, onCreated: (email: String) -> Unit, 
             busy = vm.creating,
             enabled = !tooShort || Forms.passwordLongEnough(vm.password),
             onClick = { vm.create(onCreated) },
+            modifier = Modifier.testTag("create-submit"),
         )
     }
 }

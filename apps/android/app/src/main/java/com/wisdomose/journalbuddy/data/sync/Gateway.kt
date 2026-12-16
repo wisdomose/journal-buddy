@@ -1,0 +1,161 @@
+package com.wisdomose.journalbuddy.data.sync
+
+import com.wisdomose.journalbuddy.api.apis.FxRatesApi
+import com.wisdomose.journalbuddy.api.apis.MeApi
+import com.wisdomose.journalbuddy.api.apis.ReviewsApi
+import com.wisdomose.journalbuddy.api.apis.ScreenshotsApi
+import com.wisdomose.journalbuddy.api.apis.SyncApi
+import com.wisdomose.journalbuddy.api.apis.TradesApi
+import com.wisdomose.journalbuddy.api.models.DailyReviewConflictDto
+import com.wisdomose.journalbuddy.api.models.DailyReviewDto
+import com.wisdomose.journalbuddy.api.models.FxRateDto
+import com.wisdomose.journalbuddy.api.models.MeDto
+import com.wisdomose.journalbuddy.api.models.ProblemDto
+import com.wisdomose.journalbuddy.api.models.PutDailyReviewDto
+import com.wisdomose.journalbuddy.api.models.PutTradeDto
+import com.wisdomose.journalbuddy.api.models.ScreenshotDto
+import com.wisdomose.journalbuddy.api.models.ScreenshotUploadDto
+import com.wisdomose.journalbuddy.api.models.ScreenshotUploadRequestDto
+import com.wisdomose.journalbuddy.api.models.SyncDto
+import com.wisdomose.journalbuddy.api.models.TradeConflictDto
+import com.wisdomose.journalbuddy.api.models.TradeDto
+import com.wisdomose.journalbuddy.api.models.UpdateScreenshotDto
+import com.wisdomose.journalbuddy.data.api.JbJson
+import kotlinx.serialization.KSerializer
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+import retrofit2.Response
+import java.io.File
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+
+/** How a call to the server ended, as the outbox and the sync need to know it. */
+sealed interface Outcome<out T> {
+    data class Ok<T>(val value: T) : Outcome<T>
+
+    /** 409 `version_conflict`: the server changed it meanwhile; [current] is the server's copy. */
+    data class Conflict(val current: Any?) : Outcome<Nothing>
+
+    /**
+     * Try again later: no connection, a 5xx, a 429, or 503 `fx_rate_unavailable` (the server has no rate
+     * for the trade's date yet). [connection] is true when the phone couldn't reach the server at all,
+     * so nothing else in the outbox will get through either.
+     */
+    data class Retry(val reason: String, val connection: Boolean = false) : Outcome<Nothing>
+
+    /** The server refused it for good (400, 404, 409 other than a version conflict, 413). */
+    data class Refused(val status: Int, val code: String?) : Outcome<Nothing>
+
+    /** 401: the session ended. The outbox waits for the next sign-in. */
+    data object SignedOut : Outcome<Nothing>
+}
+
+/** The server calls the outbox and the sync make; [RetrofitGateway] on the phone, a fake in tests. */
+interface Gateway {
+    suspend fun putTrade(id: String, body: PutTradeDto, ifMatch: Long?): Outcome<TradeDto>
+    suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit>
+    suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto): Outcome<ScreenshotUploadDto>
+    /** PUT of the file's bytes to a presigned URL, with exactly the Content-Type that was signed. */
+    suspend fun putBytes(url: String, file: File, contentType: String): Outcome<Unit>
+    suspend fun confirmScreenshot(tradeId: String, id: String): Outcome<ScreenshotDto>
+    suspend fun updateScreenshot(tradeId: String, id: String, label: String?, position: Long?): Outcome<ScreenshotDto>
+    suspend fun deleteScreenshot(tradeId: String, id: String): Outcome<Unit>
+    suspend fun putReview(date: String, body: PutDailyReviewDto, ifMatch: Long?): Outcome<DailyReviewDto>
+    suspend fun sync(since: String?): Outcome<SyncDto>
+    suspend fun fxRates(from: String, to: String): Outcome<List<FxRateDto>>
+    suspend fun me(): Outcome<MeDto>
+}
+
+class RetrofitGateway(
+    private val trades: TradesApi,
+    private val screenshots: ScreenshotsApi,
+    private val reviews: ReviewsApi,
+    private val syncApi: SyncApi,
+    private val fx: FxRatesApi,
+    private val meApi: MeApi,
+    /** A client without the API's interceptors: a presigned URL carries its own signature. */
+    private val storage: OkHttpClient,
+) : Gateway {
+    override suspend fun putTrade(id: String, body: PutTradeDto, ifMatch: Long?) =
+        call(TradeConflictDto.serializer(), { it.current }) { trades.tradesPut(id, body, ifMatch?.toString()) }
+
+    override suspend fun deleteTrade(id: String, ifMatch: Long?) =
+        call(TradeConflictDto.serializer(), { it.current }) { trades.tradesDelete(id, ifMatch?.toString()) }
+
+    override suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto) =
+        call { screenshots.screenshotsUploadUrl(tradeId, request) }
+
+    override suspend fun putBytes(url: String, file: File, contentType: String): Outcome<Unit> = try {
+        // asRequestBody sends the media type as given: no charset is added to a file body, so the
+        // header matches the signed Content-Type byte for byte, and the length is the file's.
+        val request = Request.Builder().url(url).put(file.asRequestBody(contentType.toMediaType())).build()
+        storage.newCall(request).execute().use { response ->
+            when {
+                response.isSuccessful -> Outcome.Ok(Unit)
+                // An expired URL (403) or a storage hiccup: ask for a fresh URL next time.
+                response.code == 403 || response.code >= 500 -> Outcome.Retry("storage ${response.code}")
+                else -> Outcome.Refused(response.code, null)
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        Outcome.Retry(e.message ?: "io", connection = true)
+    }
+
+    override suspend fun confirmScreenshot(tradeId: String, id: String) = call { screenshots.screenshotsConfirm(tradeId, id) }
+
+    override suspend fun updateScreenshot(tradeId: String, id: String, label: String?, position: Long?) =
+        call { screenshots.screenshotsUpdate(tradeId, id, UpdateScreenshotDto(timeframeLabel = label, position = position)) }
+
+    override suspend fun deleteScreenshot(tradeId: String, id: String) = call { screenshots.screenshotsDelete(tradeId, id) }
+
+    override suspend fun putReview(date: String, body: PutDailyReviewDto, ifMatch: Long?) =
+        call(DailyReviewConflictDto.serializer(), { it.current }) { reviews.reviewsPut(date, body, ifMatch?.toString()) }
+
+    override suspend fun sync(since: String?) = call { syncApi.syncChanges(since, 500L) }
+
+    override suspend fun fxRates(from: String, to: String): Outcome<List<FxRateDto>> =
+        when (val r = call { fx.fxRatesList(from, to) }) {
+            is Outcome.Ok -> Outcome.Ok(r.value.rates)
+            is Outcome.Conflict -> Outcome.Refused(409, null)
+            is Outcome.Retry -> r
+            is Outcome.Refused -> r
+            Outcome.SignedOut -> Outcome.SignedOut
+        }
+
+    override suspend fun me() = call { meApi.meMe() }
+
+    private suspend fun <T> call(block: suspend () -> Response<T>): Outcome<T> =
+        call<T, ProblemDto>(null, { null }, block)
+
+    private suspend fun <T, C> call(conflict: KSerializer<C>?, current: (C) -> Any?, block: suspend () -> Response<T>): Outcome<T> = try {
+        val response = block()
+        if (response.isSuccessful) {
+            @Suppress("UNCHECKED_CAST")
+            Outcome.Ok(response.body() ?: Unit as T)
+        } else {
+            val text = response.errorBody()?.string().orEmpty()
+            val code = runCatching { JbJson.decodeFromString(ProblemDto.serializer(), text).code }.getOrNull()
+            classify(response.code(), code) {
+                conflict?.let { s -> runCatching { current(JbJson.decodeFromString(s, text)) }.getOrNull() }
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        Outcome.Retry(e.message ?: "io", connection = true)
+    }
+
+    companion object {
+        /** The rule [Outcome] documents, kept apart so it is tested without a server. */
+        fun <T> classify(status: Int, code: String?, current: () -> Any?): Outcome<T> = when {
+            status == 401 -> Outcome.SignedOut
+            status == 409 && code == "version_conflict" -> Outcome.Conflict(current())
+            status == 429 || status >= 500 -> Outcome.Retry(code ?: "http $status")
+            else -> Outcome.Refused(status, code)
+        }
+    }
+}

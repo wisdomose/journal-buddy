@@ -55,6 +55,8 @@ class SessionStore(private val context: Context, private val sealer: TokenSealer
         return cached
     }
 
+    suspend fun hasToken(): Boolean = token() != null
+
     override suspend fun save(token: String) {
         context.sessionDataStore.edit { it[tokenKey] = sealer.seal(token) }
         cached = token

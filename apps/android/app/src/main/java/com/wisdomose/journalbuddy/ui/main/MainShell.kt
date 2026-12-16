@@ -1,0 +1,253 @@
+package com.wisdomose.journalbuddy.ui.main
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.wisdomose.journalbuddy.R
+import com.wisdomose.journalbuddy.data.sync.Syncer
+import com.wisdomose.journalbuddy.ui.accounts.AccountDetailScreen
+import com.wisdomose.journalbuddy.ui.accounts.AccountsScreen
+import com.wisdomose.journalbuddy.ui.appContainer
+import com.wisdomose.journalbuddy.ui.calendar.CalendarScreen
+import com.wisdomose.journalbuddy.ui.components.JbIcons
+import com.wisdomose.journalbuddy.ui.components.LucideIcon
+import com.wisdomose.journalbuddy.ui.components.text
+import com.wisdomose.journalbuddy.ui.dashboard.DashboardScreen
+import com.wisdomose.journalbuddy.ui.log.LogTradeSheet
+import com.wisdomose.journalbuddy.ui.more.FolderScreen
+import com.wisdomose.journalbuddy.ui.more.MoreScreen
+import com.wisdomose.journalbuddy.ui.navigation.rememberNavMotion
+import com.wisdomose.journalbuddy.ui.settings.ChangePasswordScreen
+import com.wisdomose.journalbuddy.ui.settings.SecurityScreen
+import com.wisdomose.journalbuddy.ui.settings.SettingsScreen
+import com.wisdomose.journalbuddy.ui.theme.JbColors
+import com.wisdomose.journalbuddy.ui.trade.TradeDetailScreen
+import com.wisdomose.journalbuddy.ui.trades.TradesScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.serialization.Serializable
+
+// The signed-in app's routes, inside [MainShell]'s own NavHost. Strings only: no enum arguments to keep.
+@Serializable data object DashboardRoute
+@Serializable data object TradesRoute
+@Serializable data object CalendarRoute
+@Serializable data object MoreRoute
+@Serializable data class TradeRoute(val id: String)
+@Serializable data object AccountsRoute
+@Serializable data class AccountRoute(val id: String)
+@Serializable data object SettingsRoute
+@Serializable data object SecurityRoute
+@Serializable data object ChangePasswordRoute
+@Serializable data class FolderRoute(val id: String)
+
+/** What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. */
+data class LogTradeRequest(val editId: String? = null, val copyOf: String? = null)
+
+/** Things any signed-in screen can ask of the shell. */
+class ShellActions(
+    val logTrade: (LogTradeRequest) -> Unit,
+    val openTrade: (String) -> Unit,
+    val signedOut: () -> Unit,
+    val addPasskey: () -> Unit,
+)
+
+val LocalShell = staticCompositionLocalOf<ShellActions> { error("no shell") }
+
+private enum class Tab(@DrawableRes val icon: Int, val label: Int, val route: Any) {
+    Home(JbIcons.layoutGrid, R.string.tab_home, DashboardRoute),
+    Trades(JbIcons.list, R.string.tab_trades, TradesRoute),
+    Calendar(JbIcons.calendar, R.string.tab_calendar, CalendarRoute),
+    More(JbIcons.menu, R.string.tab_more, MoreRoute),
+}
+
+private fun NavDestination.isTabRoot() =
+    hasRoute(DashboardRoute::class) || hasRoute(TradesRoute::class) || hasRoute(CalendarRoute::class) || hasRoute(MoreRoute::class)
+
+/**
+ * The signed-in app (PLAN.md §8): four tabs and Log trade in the middle of the tab bar, as the frames have
+ * it. Starts the sync work too: a sync when it opens, every [Syncer.FOREGROUND_INTERVAL_MILLIS] while it
+ * is in front, and when the connection comes back (PLAN.md §9).
+ */
+@Composable
+fun MainShell(onSignedOut: () -> Unit, onAddPasskey: () -> Unit) {
+    val container = appContainer()
+    val nav = rememberNavController()
+    var logTrade by remember { mutableStateOf<LogTradeRequest?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    LaunchedEffect(Unit) {
+        container.syncer.checkOwner { container.wipeJournal() }
+        container.syncer.kick()
+    }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                container.syncer.syncNow()
+                delay(Syncer.FOREGROUND_INTERVAL_MILLIS)
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        container.network.online.drop(1).distinctUntilChanged().filter { it }.collect {
+            container.syncer.syncNow()
+            container.syncer.kick()
+        }
+    }
+
+    val actions = remember {
+        ShellActions(
+            logTrade = { logTrade = it },
+            openTrade = { nav.navigate(TradeRoute(it)) },
+            signedOut = onSignedOut,
+            addPasskey = onAddPasskey,
+        )
+    }
+    val entry by nav.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    val stack by nav.currentBackStack.collectAsState()
+    // The tab a pushed screen belongs to: the last tab root under it.
+    val activeTab = stack.lastOrNull { it.destination.isTabRoot() }?.destination?.let { d -> Tab.entries.firstOrNull { d.hasRoute(it.route::class) } } ?: Tab.Home
+
+    CompositionLocalProvider(LocalShell provides actions) {
+        Column(Modifier.fillMaxSize().background(JbColors.rail)) {
+            Box(Modifier.weight(1f)) { ShellNavHost(nav) }
+            if (destination?.hasRoute(TradeRoute::class) != true) {
+                TabBar(activeTab, onTab = { nav.goTab(it.route) }, onLogTrade = { logTrade = LogTradeRequest() })
+            }
+        }
+        logTrade?.let { request ->
+            // Each opening gets its own model, cleared with the sheet.
+            val owner = remember(request) { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
+            DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                LogTradeSheet(request, onDismiss = { logTrade = null }, onSaved = { logTrade = null })
+            }
+        }
+    }
+}
+
+private fun NavHostController.goTab(route: Any) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun ShellNavHost(nav: NavHostController) {
+    val motion = rememberNavMotion(nav) { it.isTabRoot() }
+    NavHost(
+        nav,
+        startDestination = DashboardRoute,
+        enterTransition = motion.enter,
+        exitTransition = motion.exit,
+        popEnterTransition = motion.popEnter,
+        popExitTransition = motion.popExit,
+        predictivePopEnterTransition = motion.predictivePopEnter,
+        predictivePopExitTransition = motion.predictivePopExit,
+    ) {
+        val back: () -> Unit = { nav.popBackStack() }
+        composable<DashboardRoute> {
+            DashboardScreen(
+                onSeeAll = { nav.goTab(TradesRoute) },
+                onAccounts = { nav.navigate(AccountsRoute) },
+            )
+        }
+        composable<TradesRoute> { TradesScreen() }
+        composable<CalendarRoute> { CalendarScreen() }
+        composable<MoreRoute> {
+            MoreScreen(
+                onAccounts = { nav.navigate(AccountsRoute) },
+                onSettings = { nav.navigate(SettingsRoute) },
+                onFolder = { nav.navigate(FolderRoute(it)) },
+            )
+        }
+        composable<TradeRoute> { TradeDetailScreen(it.toRoute<TradeRoute>().id, onBack = back) }
+        composable<AccountsRoute> { AccountsScreen(onBack = back, onAccount = { id -> nav.navigate(AccountRoute(id)) }) }
+        composable<AccountRoute> { AccountDetailScreen(it.toRoute<AccountRoute>().id, onBack = back) }
+        composable<SettingsRoute> { SettingsScreen(onBack = back, onSecurity = { nav.navigate(SecurityRoute) }, onChangePassword = { nav.navigate(ChangePasswordRoute) }) }
+        composable<SecurityRoute> { SecurityScreen(onBack = back, onChangePassword = { nav.navigate(ChangePasswordRoute) }) }
+        composable<ChangePasswordRoute> { ChangePasswordScreen(onBack = back) }
+        composable<FolderRoute> { FolderScreen(it.toRoute<FolderRoute>().id, onBack = back) }
+    }
+}
+
+/** Tab bar p=[8,8,24,8]: tabs 60 wide (icon 20, label 11), Log trade a 48 black circle in the middle. */
+@Composable
+private fun TabBar(activeTab: Tab, onTab: (Tab) -> Unit, onLogTrade: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(JbColors.app)) {
+        com.wisdomose.journalbuddy.ui.components.Divider()
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val tabs = Tab.entries
+            tabs.forEachIndexed { i, tab ->
+                if (i == 2) {
+                    Box(
+                        Modifier.size(48.dp).background(JbColors.black, CircleShape).clickable(role = Role.Button, onClick = onLogTrade).testTag("tab-log-trade"),
+                        contentAlignment = Alignment.Center,
+                    ) { LucideIcon(JbIcons.plus, JbColors.onBlack, 22.dp, stringResource(R.string.tab_log_trade)) }
+                }
+                val active = tab == activeTab
+                val color = if (active) JbColors.text else JbColors.dim
+                Column(
+                    Modifier.width(60.dp).clickable(role = Role.Tab) { onTab(tab) }.testTag("tab-${tab.name.lowercase()}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    LucideIcon(tab.icon, color, 20.dp)
+                    Text(stringResource(tab.label), style = text(11, if (active) FontWeight.Medium else FontWeight.Normal, color))
+                }
+            }
+        }
+    }
+}

@@ -1,7 +1,16 @@
 package com.wisdomose.journalbuddy.data.api
 
+import com.wisdomose.journalbuddy.api.apis.AccountsApi
 import com.wisdomose.journalbuddy.api.apis.AuthApi
+import com.wisdomose.journalbuddy.api.apis.CalendarApi
+import com.wisdomose.journalbuddy.api.apis.DashboardApi
+import com.wisdomose.journalbuddy.api.apis.FxRatesApi
 import com.wisdomose.journalbuddy.api.apis.MeApi
+import com.wisdomose.journalbuddy.api.apis.ReviewsApi
+import com.wisdomose.journalbuddy.api.apis.ScreenshotsApi
+import com.wisdomose.journalbuddy.api.apis.SettingsApi
+import com.wisdomose.journalbuddy.api.apis.SyncApi
+import com.wisdomose.journalbuddy.api.apis.TradesApi
 import com.wisdomose.journalbuddy.data.session.SessionGate
 import kotlinx.serialization.json.Json
 import okhttp3.Cookie
@@ -94,4 +103,23 @@ class Http(baseUrl: String, session: SessionGate) {
     // /api/v1: the generated client's interfaces, one per tag.
     val me: MeApi = retrofit.create(MeApi::class.java)
     val emailLinks: AuthApi = retrofit.create(AuthApi::class.java)
+    val trades: TradesApi = retrofit.create(TradesApi::class.java)
+    val screenshots: ScreenshotsApi = retrofit.create(ScreenshotsApi::class.java)
+    val reviews: ReviewsApi = retrofit.create(ReviewsApi::class.java)
+    val sync: SyncApi = retrofit.create(SyncApi::class.java)
+    val fxRates: FxRatesApi = retrofit.create(FxRatesApi::class.java)
+    val accounts: AccountsApi = retrofit.create(AccountsApi::class.java)
+    val settings: SettingsApi = retrofit.create(SettingsApi::class.java)
+    val dashboard: DashboardApi = retrofit.create(DashboardApi::class.java)
+    val calendar: CalendarApi = retrofit.create(CalendarApi::class.java)
+
+    /**
+     * For presigned storage URLs (screenshot uploads to R2): none of the API's interceptors, because a
+     * presigned URL is signed by its query string and refuses a request that also carries Authorization.
+     */
+    val storage: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
 }

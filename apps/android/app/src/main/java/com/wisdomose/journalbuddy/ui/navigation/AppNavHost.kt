@@ -16,7 +16,11 @@ import com.wisdomose.journalbuddy.ui.auth.SessionEndedScreen
 import com.wisdomose.journalbuddy.ui.auth.SetNewPasswordScreen
 import com.wisdomose.journalbuddy.ui.auth.SignInScreen
 import com.wisdomose.journalbuddy.ui.auth.VerifyEmailScreen
-import com.wisdomose.journalbuddy.ui.home.SignedInScreen
+import com.wisdomose.journalbuddy.ui.main.MainShell
+import com.wisdomose.journalbuddy.ui.appContainer
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import kotlinx.serialization.Serializable
 
 // Type-safe routes. Navigation looks an enum argument's class up by its fully-qualified name at
@@ -130,19 +134,23 @@ fun AppNavHost(nav: NavHostController, signedIn: Boolean) {
             )
         }
         composable<AddPasskeyRoute> {
-            AddPasskeyScreen(onFinished = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } })
+            // Opened from Account & security it returns there; offered after sign-in it is the only
+            // screen, so it moves on to the app.
+            AddPasskeyScreen(onFinished = { if (!nav.popBackStack()) nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } })
         }
         composable<SessionEndedRoute> {
+            val dao = appContainer().database.dao()
+            val unsynced by remember(dao) { dao.unsyncedTradeCount() }.collectAsState(0)
             SessionEndedScreen(
-                unsyncedTrades = 0,
+                unsyncedTrades = unsynced,
                 onSignedIn = { nav.goSignedIn(offerPasskey = false) },
                 onUseEmail = { nav.goSignIn() },
             )
         }
         composable<HomeRoute> {
-            SignedInScreen(
-                onAddPasskey = { nav.navigate(AddPasskeyRoute) },
+            MainShell(
                 onSignedOut = { nav.goSignIn() },
+                onAddPasskey = { nav.navigate(AddPasskeyRoute) },
             )
         }
     }

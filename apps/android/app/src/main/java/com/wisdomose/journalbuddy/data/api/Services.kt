@@ -26,6 +26,10 @@ interface BetterAuthService {
     @POST("api/auth/passkey/verify-registration") suspend fun passkeyVerifyRegistration(@Body body: PasskeyRegistrationBody): Response<JsonObject>
     @GET("api/auth/passkey/generate-authenticate-options") suspend fun passkeyAuthenticateOptions(): Response<JsonObject>
     @POST("api/auth/passkey/verify-authentication") suspend fun passkeyVerifyAuthentication(@Body body: PasskeyAuthenticationBody): Response<JsonObject>
+    @GET("api/auth/passkey/list-user-passkeys") suspend fun passkeys(): Response<List<PasskeyBody>>
+    @POST("api/auth/passkey/delete-passkey") suspend fun deletePasskey(@Body body: IdBody): Response<JsonObject>
+
+    @POST("api/auth/change-password") suspend fun changePassword(@Body body: ChangePasswordBody): Response<JsonObject>
 }
 
 @Serializable data class SignUpBody(val name: String, val email: String, val password: String)
@@ -37,6 +41,9 @@ interface BetterAuthService {
 @Serializable data class ResetPasswordBody(val email: String, val otp: String, val password: String)
 @Serializable data class PasskeyRegistrationBody(val response: JsonObject, val name: String)
 @Serializable data class PasskeyAuthenticationBody(val response: JsonObject)
+@Serializable data class PasskeyBody(val id: String, val name: String? = null, val createdAt: String? = null, val deviceType: String? = null)
+@Serializable data class IdBody(val id: String)
+@Serializable data class ChangePasswordBody(val currentPassword: String, val newPassword: String, val revokeOtherSessions: Boolean = false)
 
 /** Better Auth's error body: `{ "code": "INVALID_OTP", "message": "Invalid OTP" }`. */
 @Serializable data class BetterAuthErrorBody(val code: String? = null, val message: String? = null)

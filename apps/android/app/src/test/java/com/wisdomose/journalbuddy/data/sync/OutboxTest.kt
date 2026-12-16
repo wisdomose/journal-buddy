@@ -1,0 +1,261 @@
+package com.wisdomose.journalbuddy.data.sync
+
+import com.wisdomose.journalbuddy.api.models.PutDailyReviewDto
+import com.wisdomose.journalbuddy.data.api.JbJson
+import com.wisdomose.journalbuddy.data.db.OutboxEntity
+import com.wisdomose.journalbuddy.data.db.SyncState
+import com.wisdomose.journalbuddy.data.db.UploadState
+import com.wisdomose.journalbuddy.data.db.WriteKind
+import com.wisdomose.journalbuddy.data.db.WriteState
+import com.wisdomose.journalbuddy.data.db.toEntity
+import com.wisdomose.journalbuddy.data.journal.Coalesce
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** The outbox's state machine (PLAN.md §9): pending → sent → confirmed; 409; 503; refusals. */
+class OutboxTest {
+    private val store = FakeStore()
+    private val gateway = FakeGateway()
+    private val logs = mutableListOf<String>()
+    private val outbox = Outbox(gateway, store) { logs += it }
+
+    private fun localTrade(id: String, version: Long = 0, localOnly: Boolean = true) {
+        store.trades[id] = trade(id, version).toEntity(SyncState.Pending, localOnly)
+    }
+
+    @Test
+    fun `a new trade is sent without If-Match, then the server's copy replaces the phone's`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", baseVersion = null)
+        var seenState: WriteState? = null
+        gateway.putTrade = { id, _, _ ->
+            seenState = store.outbox.single().state
+            Outcome.Ok(trade(id, version = 1, notes = "server"))
+        }
+
+        assertEquals(Drain.Done, outbox.sendTrades())
+
+        assertEquals("the write is marked sent while it is on its way", WriteState.Sent, seenState)
+        assertEquals(listOf("PUT /trades/t1 If-Match=null clientUpdatedAt=2026-12-15T09:00:00.000Z"), gateway.calls)
+        assertTrue("confirmed writes leave the outbox", store.outbox.isEmpty())
+        val row = store.trades.getValue("t1")
+        assertEquals(SyncState.Synced, row.sync)
+        assertFalse(row.localOnly)
+        assertEquals("server", row.body.notes)
+    }
+
+    @Test
+    fun `a change to a synced trade is sent with its version as If-Match`() = runTest {
+        localTrade("t1", version = 4, localOnly = false)
+        store.outbox += putWrite(1, "t1", baseVersion = 4)
+        outbox.sendTrades()
+        assertTrue(gateway.calls.single().contains("If-Match=4"))
+    }
+
+    @Test
+    fun `a 409 keeps the server's copy and the phone's version as a conflict note`() = runTest {
+        localTrade("t1", version = 4, localOnly = false)
+        store.outbox += putWrite(1, "t1", baseVersion = 4, notes = "closed offline")
+        gateway.putTrade = { id, _, _ -> Outcome.Conflict(trade(id, version = 6, notes = "changed elsewhere")) }
+
+        assertEquals(Drain.Done, outbox.sendTrades())
+
+        val row = store.trades.getValue("t1")
+        assertEquals(6, row.version)
+        assertEquals("changed elsewhere", row.body.notes)
+        assertEquals(SyncState.Synced, row.sync)
+        assertTrue(store.outbox.isEmpty())
+        val (tradeId, local) = store.notes.single()
+        assertEquals("t1", tradeId)
+        assertTrue(local.contains("closed offline"))
+    }
+
+    @Test
+    fun `503 fx_rate_unavailable puts the write back to pending and asks for a retry, without stopping the others`() = runTest {
+        localTrade("t1"); localTrade("t2")
+        store.outbox += putWrite(1, "t1", null)
+        store.outbox += putWrite(2, "t2", null)
+        gateway.putTrade = { id, _, _ -> if (id == "t1") Outcome.Retry("fx_rate_unavailable") else Outcome.Ok(trade(id)) }
+
+        assertEquals(Drain.Retry, outbox.sendTrades())
+
+        val left = store.outbox.single()
+        assertEquals("t1", left.entityId)
+        assertEquals(WriteState.Pending, left.state)
+        assertEquals("fx_rate_unavailable", left.lastError)
+        assertEquals(SyncState.Synced, store.trades.getValue("t2").sync)
+        assertEquals(SyncState.Pending, store.trades.getValue("t1").sync)
+    }
+
+    @Test
+    fun `no connection stops the run at once`() = runTest {
+        localTrade("t1"); localTrade("t2")
+        store.outbox += putWrite(1, "t1", null)
+        store.outbox += putWrite(2, "t2", null)
+        gateway.putTrade = { _, _, _ -> Outcome.Retry("timeout", connection = true) }
+
+        assertEquals(Drain.Retry, outbox.sendTrades())
+        assertEquals(1, gateway.calls.size)
+        assertTrue(store.outbox.all { it.state == WriteState.Pending })
+    }
+
+    @Test
+    fun `a write left sent by a killed run is sent again with the same replay key`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null).copy(state = WriteState.Sent)
+        outbox.sendTrades()
+        assertTrue(gateway.calls.single().endsWith("clientUpdatedAt=2026-12-15T09:00:00.000Z"))
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `a refusal marks the write failed and the trade not synced, and it is not sent again`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { _, _, _ -> Outcome.Refused(400, "size_off_step") }
+
+        assertEquals(Drain.Done, outbox.sendTrades())
+        assertEquals(WriteState.Failed, store.outbox.single().state)
+        assertEquals(SyncState.Failed, store.trades.getValue("t1").sync)
+
+        gateway.calls.clear()
+        outbox.sendTrades()
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test
+    fun `a 401 stops the run and keeps the write for the next sign-in`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { _, _, _ -> Outcome.SignedOut }
+        assertEquals(Drain.SignedOut, outbox.sendTrades())
+        assertEquals(WriteState.Pending, store.outbox.single().state)
+    }
+
+    @Test
+    fun `a change made while the first was on its way goes up against the server's new version`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { id, _, ifMatch ->
+            if (ifMatch == null) store.outbox += putWrite(2, "t1", null, notes = "second") // made meanwhile
+            Outcome.Ok(trade(id, version = (ifMatch ?: 0) + 1))
+        }
+
+        outbox.sendTrades()
+
+        assertEquals(
+            listOf(
+                "PUT /trades/t1 If-Match=null clientUpdatedAt=2026-12-15T09:00:00.000Z",
+                "PUT /trades/t1 If-Match=1 clientUpdatedAt=2026-12-15T09:00:00.000Z",
+            ),
+            gateway.calls,
+        )
+        assertEquals(2, store.trades.getValue("t1").version)
+    }
+
+    @Test
+    fun `a newer change replaces an unsent write and keeps its place and base version`() {
+        val unsent = OutboxEntity(seq = 7, kind = WriteKind.TradePut, entityId = "t1", payload = "old", baseVersion = 3, createdAtMillis = 1)
+        val next = Coalesce.next(unsent, WriteKind.TradePut, "t1", "new", baseVersion = 9, now = 2)
+        assertEquals(7, next.seq)
+        assertEquals("new", next.payload)
+        assertEquals(3L, next.baseVersion)
+
+        val fresh = Coalesce.next(null, WriteKind.TradePut, "t1", "new", baseVersion = 9, now = 2)
+        assertEquals(0, fresh.seq)
+        assertEquals(9L, fresh.baseVersion)
+        assertEquals(WriteState.Pending, fresh.state)
+    }
+
+    @Test
+    fun `screenshots go up after their trade - upload URL, PUT with the signed type, confirm`() = runTest {
+        val file = File.createTempFile("shot", ".png").apply { writeBytes(byteArrayOf(1, 2, 3)); deleteOnExit() }
+        store.trades["t1"] = trade("t1").toEntity(SyncState.Synced, localOnly = false)
+        store.shots["s1"] = localShot("s1", "t1", file.path)
+
+        assertEquals(Drain.Done, outbox.sendScreenshots())
+
+        assertEquals(listOf("upload-url s1", "PUT https://r2/upload/s1", "confirm s1"), gateway.calls)
+        assertEquals(listOf("image/png"), gateway.contentTypes)
+        assertEquals(UploadState.Ready, store.shots.getValue("s1").upload)
+        assertEquals("https://r2/s1", store.shots.getValue("s1").remoteUrl)
+    }
+
+    @Test
+    fun `screenshots of a trade the server hasn't had yet wait for it`() = runTest {
+        store.trades["t1"] = trade("t1").toEntity(SyncState.Pending, localOnly = true)
+        store.shots["s1"] = localShot("s1", "t1", "/nowhere")
+        assertEquals(Drain.Retry, outbox.sendScreenshots())
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test
+    fun `an upload cut off after the bytes went up resumes at confirm`() = runTest {
+        val file = File.createTempFile("shot", ".png").apply { writeBytes(byteArrayOf(1)); deleteOnExit() }
+        store.trades["t1"] = trade("t1").toEntity(SyncState.Synced, localOnly = false)
+        store.shots["s1"] = localShot("s1", "t1", file.path)
+        gateway.confirm = { Outcome.Retry("timeout", connection = true) }
+
+        assertEquals(Drain.Retry, outbox.sendScreenshots())
+        assertEquals(UploadState.Uploaded, store.shots.getValue("s1").upload)
+
+        gateway.calls.clear()
+        gateway.confirm = { id -> Outcome.Ok(screenshotDto(id, "t1")) }
+        assertEquals(Drain.Done, outbox.sendScreenshots())
+        assertEquals(listOf("confirm s1"), gateway.calls)
+        assertEquals(UploadState.Ready, store.shots.getValue("s1").upload)
+    }
+
+    @Test
+    fun `a screenshot moved on the phone is moved on the server after it is confirmed`() = runTest {
+        val file = File.createTempFile("shot", ".png").apply { writeBytes(byteArrayOf(1)); deleteOnExit() }
+        store.trades["t1"] = trade("t1").toEntity(SyncState.Synced, localOnly = false)
+        store.shots["s1"] = localShot("s1", "t1", file.path, position = 0)
+        gateway.confirm = { id -> Outcome.Ok(screenshotDto(id, "t1", position = 2)) } // the server put it last
+
+        outbox.sendScreenshots()
+
+        assertEquals("PATCH s1 label=H4 position=0", gateway.calls.last())
+        assertFalse(store.shots.getValue("s1").dirty)
+    }
+
+    @Test
+    fun `a screenshot the server refuses stays on the phone as failed`() = runTest {
+        val file = File.createTempFile("shot", ".png").apply { writeBytes(byteArrayOf(1)); deleteOnExit() }
+        store.trades["t1"] = trade("t1").toEntity(SyncState.Synced, localOnly = false)
+        store.shots["s1"] = localShot("s1", "t1", file.path)
+        gateway.uploadUrl = { Outcome.Refused(409, "too_many_screenshots") }
+
+        assertEquals(Drain.Done, outbox.sendScreenshots())
+        assertEquals(UploadState.Failed, store.shots.getValue("s1").upload)
+    }
+
+    @Test
+    fun `reviews are sent last, and a review written offline has no If-Match`() = runTest {
+        val body = JbJson.encodeToString(PutDailyReviewDto.serializer(), PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:00:00.000Z", wentWell = "patience"))
+        store.outbox += OutboxEntity(seq = 1, kind = WriteKind.ReviewPut, entityId = "2026-12-15", payload = body, baseVersion = null, createdAtMillis = 1)
+        localTrade("t1")
+        store.outbox += putWrite(2, "t1", null)
+
+        assertEquals(Drain.Done, outbox.sendAll())
+
+        assertEquals("PUT /trades/t1 If-Match=null clientUpdatedAt=2026-12-15T09:00:00.000Z", gateway.calls.first())
+        assertEquals("PUT /reviews/2026-12-15 If-Match=null", gateway.calls.last())
+        assertTrue(store.outbox.isEmpty())
+        assertNull(store.reviews.getValue("2026-12-15").wentWell)
+    }
+
+    @Test
+    fun `the preview is compared with the server's numbers and a difference is logged`() = runTest {
+        store.trades["t1"] = trade("t1").copy(riskAmount = "50.00").toEntity(SyncState.Pending, localOnly = true)
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { id, _, _ -> Outcome.Ok(trade(id).copy(riskAmount = "49.99")) }
+        outbox.sendTrades()
+        assertTrue(logs.single(), logs.single().contains("riskAmount 50.00 on the phone, 49.99 on the server"))
+    }
+}

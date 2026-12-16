@@ -7,7 +7,10 @@ import com.wisdomose.journalbuddy.api.models.EmailLinkStatusDto
 import com.wisdomose.journalbuddy.api.models.MeDto
 import com.wisdomose.journalbuddy.data.api.BetterAuthErrorBody
 import com.wisdomose.journalbuddy.data.api.BetterAuthService
+import com.wisdomose.journalbuddy.data.api.ChangePasswordBody
 import com.wisdomose.journalbuddy.data.api.CheckCodeBody
+import com.wisdomose.journalbuddy.data.api.IdBody
+import com.wisdomose.journalbuddy.data.api.PasskeyBody
 import com.wisdomose.journalbuddy.data.api.EmailBody
 import com.wisdomose.journalbuddy.data.api.JbJson
 import com.wisdomose.journalbuddy.data.api.PasskeyAuthenticationBody
@@ -101,6 +104,14 @@ class AuthRepository(
 
     suspend fun passkeyVerifyAuthentication(responseJson: String): AuthResult<Unit> =
         call { betterAuth.passkeyVerifyAuthentication(PasskeyAuthenticationBody(parse(responseJson))) }.keepSession()
+
+    suspend fun passkeys(): AuthResult<List<PasskeyBody>> = call { betterAuth.passkeys() }.map { it }
+
+    suspend fun deletePasskey(id: String): AuthResult<Unit> = call { betterAuth.deletePasskey(IdBody(id)) }.map { }
+
+    /** Other sessions stay signed in; this one keeps its token. */
+    suspend fun changePassword(current: String, new: String): AuthResult<Unit> =
+        call { betterAuth.changePassword(ChangePasswordBody(current, new)) }.map { }
 
     private fun parse(json: String): JsonObject = JbJson.parseToJsonElement(json).jsonObject
 

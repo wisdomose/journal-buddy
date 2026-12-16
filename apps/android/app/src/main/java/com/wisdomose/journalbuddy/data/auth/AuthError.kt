@@ -20,7 +20,7 @@ sealed interface AuthError {
         /** Maps an HTTP status and Better Auth error code (`body.code`) to the case the UI shows. */
         fun from(status: Int, code: String?, retryAfter: String? = null): AuthError = when {
             status == 429 -> RateLimited(retryAfter?.toIntOrNull()?.coerceAtLeast(1) ?: 300)
-            code == "INVALID_EMAIL_OR_PASSWORD" -> WrongPassword
+            code == "INVALID_EMAIL_OR_PASSWORD" || code == "INVALID_PASSWORD" -> WrongPassword
             code == "EMAIL_NOT_VERIFIED" -> EmailNotVerified
             code != null && code.startsWith("USER_ALREADY_EXISTS") -> EmailInUse
             code == "INVALID_EMAIL" -> InvalidEmail

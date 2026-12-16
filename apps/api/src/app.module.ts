@@ -5,6 +5,7 @@ import type { Redis } from "ioredis";
 import { createAuth } from "./auth/auth.js";
 import { EmailCodeLedger } from "./auth/email/code-ledger.js";
 import { Mailer } from "./auth/email/mailer.js";
+import { TestMailboxController } from "./auth/email/test-mailbox.controller.js";
 import { EmailLinkController, EmailLinkPagesController } from "./auth/email-link/email-link.controller.js";
 import { EmailLinkService } from "./auth/email-link/email-link.service.js";
 import { ENV, type Env } from "./config/env.js";
@@ -45,6 +46,8 @@ export class AppModule {
         EmailLinkController,
         EmailLinkPagesController,
         AssetLinksController,
+        // Only in tests: the Android end-to-end run reads email codes through it.
+        ...(env.NODE_ENV === "test" ? [TestMailboxController] : []),
       ],
       providers: [EmailLinkService],
     };

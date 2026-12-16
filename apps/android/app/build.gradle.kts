@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 // Release signing: apps/android/key.properties (written by CI from repository secrets), or the same
@@ -37,6 +39,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "BASE_URL", "\"https://journal.wisdomose.com\"")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
 
     signingConfigs {
@@ -57,7 +61,19 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
+        // The end-to-end build: the debug build pointed at an API started from source on the CI runner
+        // (.github/workflows/android-e2e.yml). 10.0.2.2 is the emulator's name for the runner itself;
+        // plain HTTP to it is allowed by src/e2e/res/xml/network_security_config.xml and nowhere else.
+        // The release build is not touched by any of this.
+        create("e2e") {
+            initWith(getByName("debug"))
+            matchingFallbacks += listOf("debug")
+            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:3000\"")
+        }
     }
+    // Unit tests run on the build type that instrumented tests use, so the
+    // default stays debug; the end-to-end workflow passes -PtestBuildType=e2e.
+    testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -71,7 +87,15 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Each instrumented test starts from a clean app (database, session, WorkManager).
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        animationsDisabled = true
     }
+}
+
+// Room's schema for each database version, committed so later migrations can be checked against it.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 // The shared calculation cases are read where they are (spec/calc-cases at the repository root),
@@ -108,7 +132,22 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
 
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
+    "e2eImplementation"(libs.compose.ui.test.manifest)
 }

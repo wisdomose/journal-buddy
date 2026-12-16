@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -145,6 +146,7 @@ private fun EnterCodePage(vm: VerifyEmailViewModel, email: String, onBack: () ->
             onCodeChange = { vm.onCode(email, it) },
             state = if (vm.state == VerifyState.WrongCode || vm.state == VerifyState.TooManyTries) CodeState.Error else CodeState.Normal,
             enabled = vm.state != VerifyState.Checking,
+            modifier = Modifier.testTag("verify-code"),
         )
         Gap(14.dp)
         Reveal(vm.state.takeIf { it == VerifyState.WrongCode || it == VerifyState.TooManyTries }) {
