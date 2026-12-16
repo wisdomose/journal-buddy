@@ -6,6 +6,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "api": "pnpm --filter @journal-buddy/api"
+    "api": "pnpm --filter @journal-buddy/api",
+    "clients": "rm -rf apps/android/api-client/src/main/kotlin apps/android/api-client/.openapi-generator && openapi-generator-cli generate -c openapi/kotlin-client.yaml && rm -rf apps/android/api-client/gradle"
+  },
+  "devDependencies": {
+    "@openapitools/openapi-generator-cli": "2.44.1"
   }
 }

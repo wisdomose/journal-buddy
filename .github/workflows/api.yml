@@ -1,5 +1,5 @@
-# Typechecks, lints and tests the API against real Postgres and Redis, checks openapi.json is current,
-# then (on main) publishes the image to GHCR.
+# Typechecks, lints and tests the API against real Postgres and Redis, checks openapi.json and the
+# generated Kotlin client are current, then (on main) publishes the image to GHCR.
 name: API
 
 on:
@@ -9,6 +9,8 @@ on:
       - "apps/api/**"
       - "spec/**"
       - "openapi/**"
+      - "openapitools.json"
+      - "apps/android/api-client/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -19,6 +21,8 @@ on:
       - "apps/api/**"
       - "spec/**"
       - "openapi/**"
+      - "openapitools.json"
+      - "apps/android/api-client/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -76,6 +80,21 @@ jobs:
           pnpm --filter @journal-buddy/api openapi
           git diff --exit-code -- openapi/openapi.json || {
             echo "::error::openapi/openapi.json is stale. Run 'pnpm --filter @journal-buddy/api openapi' and commit it."
+            exit 1
+          }
+
+      # The generator is a Java program (version pinned in openapitools.json).
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: The Kotlin client is up to date
+        run: |
+          pnpm clients
+          git add -N apps/android/api-client
+          git diff --exit-code -- apps/android/api-client || {
+            echo "::error::The Kotlin client in apps/android/api-client is stale. Run 'pnpm clients' and commit it."
             exit 1
           }
 

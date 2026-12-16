@@ -9,3 +9,4 @@ export * from "./fx.js";
 export * from "./rules.js";
 export * from "./time.js";
 export * from "./trade.js";
+export * from "./analytics.js";

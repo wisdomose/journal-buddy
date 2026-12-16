@@ -15,7 +15,7 @@ import {
 } from "class-validator";
 import { DIRECTIONS, RISK_MODES, RULE_BREAK_KINDS, RULE_KINDS, SESSIONS } from "../calc/index.js";
 import { IsDecimalString, IsOptionalNotNull } from "../common/validation.js";
-import { tagKind, tradeEventKind } from "../db/schema/index.js";
+import { dataSource, tagKind, tradeEventKind } from "../db/schema/index.js";
 
 // ── Request ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -201,8 +201,8 @@ export class TradeDto {
   @ApiProperty({ enum: DIRECTIONS }) direction!: (typeof DIRECTIONS)[number];
   @ApiProperty({ enum: ["open", "closed"] }) status!: "open" | "closed";
   @ApiProperty() entryPrice!: string;
-  @ApiProperty() stopPrice!: string;
-  @ApiProperty({ description: "The first stop; R is measured against it" }) stopPriceInitial!: string;
+  @ApiProperty({ type: String, nullable: true, description: "null only on an imported trade that had no stop loss" }) stopPrice!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "The first stop; R is measured against it. null: no stop, so no R" }) stopPriceInitial!: string | null;
   @ApiProperty({ type: String, nullable: true }) targetPrice!: string | null;
   @ApiProperty({ type: String, nullable: true, description: "Size-weighted average of the exits" }) exitPrice!: string | null;
   @ApiProperty() size!: string;
@@ -213,6 +213,9 @@ export class TradeDto {
   @ApiProperty() commission!: string;
   @ApiProperty() swapFunding!: string;
   @ApiProperty({ type: String, nullable: true }) leverage!: string | null;
+  @ApiProperty({ enum: dataSource.enumValues, description: "manual, or where it was imported from" }) source!: (typeof dataSource.enumValues)[number];
+  @ApiProperty({ type: String, nullable: true, description: "The broker's id of an imported trade" }) externalId!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "The broker's own P&L on an imported trade; when set it is the net P&L" }) brokerPnl!: string | null;
   @ApiProperty({ type: String, nullable: true, description: "Quote → account currency, kept from when the trade was logged" }) fxRateUsed!: string | null;
   @ApiProperty({ enum: RISK_MODES, nullable: true }) riskMode!: (typeof RISK_MODES)[number] | null;
   @ApiProperty({ type: String, nullable: true }) riskValue!: string | null;
@@ -224,7 +227,7 @@ export class TradeDto {
   @ApiProperty({ type: String, nullable: true, description: "Result in pips at the average exit" }) resultPips!: string | null;
   @ApiProperty({ type: String, nullable: true }) grossPnl!: string | null;
   @ApiProperty({ type: String, nullable: true }) netPnl!: string | null;
-  @ApiProperty({ enum: ["win", "loss", "breakeven"], nullable: true, description: "By realized R; null while open" }) result!: "win" | "loss" | "breakeven" | null;
+  @ApiProperty({ enum: ["win", "loss", "breakeven"], nullable: true, description: "By realized R (by net P&L when the trade has no stop); null while open" }) result!: "win" | "loss" | "breakeven" | null;
   @ApiProperty({ enum: RULE_BREAK_KINDS, isArray: true, description: "Empty when no rule is broken" }) ruleBreaks!: (typeof RULE_BREAK_KINDS)[number][];
   @ApiProperty({ type: [TradeRuleCheckDto], description: "The trade's checklist: its variant's effective rules when logged" }) ruleChecks!: TradeRuleCheckDto[];
   @ApiProperty({ type: [TradeExitDto] }) exits!: TradeExitDto[];

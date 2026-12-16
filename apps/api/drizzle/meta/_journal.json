@@ -36,6 +36,13 @@
       "when": 1797368484108,
       "tag": "0004_m2_sync_snapshots_replay",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797370625769,
+      "tag": "0005_m2b_reports_imports",
+      "breakpoints": true
     }
   ]
 }

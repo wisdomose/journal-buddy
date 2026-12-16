@@ -3,15 +3,15 @@
 A personal trading journal for forex/CFD and crypto/futures. Log trades quickly, attach chart screenshots,
 check rule discipline, and review performance in R.
 
-> Status: planning complete, no code yet. Build and design agents start with [`docs/PLAN.md`](docs/PLAN.md),
+> Status: in progress (see `docs/PLAN.md` §13). Build and design agents start with [`docs/PLAN.md`](docs/PLAN.md),
 > which holds every agreed decision, the data model, the API outline, the calculation definitions, the open
 > questions and the milestones.
 
-## What v1 is
+## What it is
 
-- **Android app:** native Kotlin + Jetpack Compose, with offline reading and adding. It is the only client in v1.
+- **Android app:** native Kotlin + Jetpack Compose, with offline reading and adding. It is the only client.
 - **API:** NestJS on Fastify (TypeScript), with sign-in built in.
-- **Not in v1:** a website and iOS. Their designs stay in the design file for later.
+- **Not being built:** a website and iOS.
 
 ## Stack at a glance
 

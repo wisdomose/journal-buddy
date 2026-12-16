@@ -3,7 +3,7 @@
   "paths": {
     "/api/v1/healthz": {
       "get": {
-        "operationId": "HealthController_check",
+        "operationId": "healthCheck",
         "parameters": [],
         "responses": {
           "200": {
@@ -34,7 +34,7 @@
     },
     "/api/v1/auth/email-links/check": {
       "post": {
-        "operationId": "EmailLinkController_check",
+        "operationId": "emailLinkCheck",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -65,7 +65,7 @@
     },
     "/api/v1/fx-rates": {
       "get": {
-        "operationId": "FxRatesController_list",
+        "operationId": "fxRatesList",
         "parameters": [
           {
             "name": "from",
@@ -132,7 +132,7 @@
     },
     "/api/v1/me": {
       "get": {
-        "operationId": "MeController_me",
+        "operationId": "meMe",
         "parameters": [],
         "responses": {
           "200": {
@@ -166,7 +166,7 @@
         ]
       },
       "delete": {
-        "operationId": "MeController_delete",
+        "operationId": "meDelete",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -222,7 +222,7 @@
     },
     "/api/v1/settings": {
       "get": {
-        "operationId": "SettingsController_get",
+        "operationId": "settingsGet",
         "parameters": [],
         "responses": {
           "200": {
@@ -265,7 +265,7 @@
         ]
       },
       "put": {
-        "operationId": "SettingsController_put",
+        "operationId": "settingsPut",
         "parameters": [
           {
             "name": "If-Match",
@@ -350,7 +350,7 @@
     },
     "/api/v1/accounts": {
       "get": {
-        "operationId": "AccountsController_list",
+        "operationId": "accountsList",
         "parameters": [
           {
             "name": "limit",
@@ -360,7 +360,8 @@
               "minimum": 1,
               "maximum": 200,
               "default": 50,
-              "type": "number"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -405,7 +406,7 @@
         ]
       },
       "post": {
-        "operationId": "AccountsController_create",
+        "operationId": "accountsCreate",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -461,7 +462,7 @@
     },
     "/api/v1/accounts/{id}": {
       "get": {
-        "operationId": "AccountsController_get",
+        "operationId": "accountsGet",
         "parameters": [
           {
             "name": "id",
@@ -514,7 +515,7 @@
         ]
       },
       "patch": {
-        "operationId": "AccountsController_update",
+        "operationId": "accountsUpdate",
         "parameters": [
           {
             "name": "id",
@@ -617,7 +618,7 @@
     },
     "/api/v1/accounts/{id}/transactions": {
       "get": {
-        "operationId": "AccountsController_transactions",
+        "operationId": "accountsTransactions",
         "parameters": [
           {
             "name": "id",
@@ -635,7 +636,8 @@
               "minimum": 1,
               "maximum": 200,
               "default": 50,
-              "type": "number"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -690,7 +692,7 @@
         ]
       },
       "post": {
-        "operationId": "AccountsController_addTransaction",
+        "operationId": "accountsAddTransaction",
         "parameters": [
           {
             "name": "id",
@@ -765,7 +767,7 @@
     },
     "/api/v1/accounts/{id}/transactions/{transactionId}": {
       "delete": {
-        "operationId": "AccountsController_removeTransaction",
+        "operationId": "accountsRemoveTransaction",
         "parameters": [
           {
             "name": "id",
@@ -840,7 +842,7 @@
     },
     "/api/v1/instruments": {
       "get": {
-        "operationId": "InstrumentsController_list",
+        "operationId": "instrumentsList",
         "parameters": [],
         "responses": {
           "200": {
@@ -877,7 +879,7 @@
         ]
       },
       "post": {
-        "operationId": "InstrumentsController_create",
+        "operationId": "instrumentsCreate",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -943,7 +945,7 @@
     },
     "/api/v1/instruments/{id}": {
       "patch": {
-        "operationId": "InstrumentsController_update",
+        "operationId": "instrumentsUpdate",
         "parameters": [
           {
             "name": "id",
@@ -1037,7 +1039,7 @@
     },
     "/api/v1/setups": {
       "get": {
-        "operationId": "SetupsController_list",
+        "operationId": "setupsList",
         "parameters": [
           {
             "name": "limit",
@@ -1047,7 +1049,8 @@
               "minimum": 1,
               "maximum": 200,
               "default": 50,
-              "type": "number"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -1101,7 +1104,7 @@
         ]
       },
       "post": {
-        "operationId": "SetupsController_create",
+        "operationId": "setupsCreate",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1157,7 +1160,7 @@
     },
     "/api/v1/setups/{id}": {
       "get": {
-        "operationId": "SetupsController_get",
+        "operationId": "setupsGet",
         "parameters": [
           {
             "name": "id",
@@ -1210,7 +1213,7 @@
         ]
       },
       "patch": {
-        "operationId": "SetupsController_update",
+        "operationId": "setupsUpdate",
         "parameters": [
           {
             "name": "id",
@@ -1311,7 +1314,7 @@
         ]
       },
       "delete": {
-        "operationId": "SetupsController_delete",
+        "operationId": "setupsDelete",
         "parameters": [
           {
             "name": "id",
@@ -1385,7 +1388,7 @@
     },
     "/api/v1/setups/{id}/rules": {
       "get": {
-        "operationId": "SetupsController_rules",
+        "operationId": "setupsRules",
         "parameters": [
           {
             "name": "id",
@@ -1441,7 +1444,7 @@
         ]
       },
       "post": {
-        "operationId": "SetupsController_addRule",
+        "operationId": "setupsAddRule",
         "parameters": [
           {
             "name": "id",
@@ -1506,7 +1509,7 @@
     },
     "/api/v1/setups/{id}/rules/{ruleId}": {
       "patch": {
-        "operationId": "SetupsController_updateRule",
+        "operationId": "setupsUpdateRule",
         "parameters": [
           {
             "name": "id",
@@ -1596,7 +1599,7 @@
         ]
       },
       "delete": {
-        "operationId": "SetupsController_deleteRule",
+        "operationId": "setupsDeleteRule",
         "parameters": [
           {
             "name": "id",
@@ -1659,7 +1662,7 @@
     },
     "/api/v1/setups/{id}/rules/reorder": {
       "post": {
-        "operationId": "SetupsController_reorderRules",
+        "operationId": "setupsReorderRules",
         "parameters": [
           {
             "name": "id",
@@ -1737,7 +1740,7 @@
     },
     "/api/v1/setups/{setupId}/variants": {
       "get": {
-        "operationId": "SetupVariantsController_list",
+        "operationId": "setupVariantsList",
         "parameters": [
           {
             "name": "setupId",
@@ -1793,7 +1796,7 @@
         ]
       },
       "post": {
-        "operationId": "SetupVariantsController_create",
+        "operationId": "setupVariantsCreate",
         "parameters": [
           {
             "name": "setupId",
@@ -1868,7 +1871,7 @@
     },
     "/api/v1/variants/{id}": {
       "patch": {
-        "operationId": "VariantsController_update",
+        "operationId": "variantsUpdate",
         "parameters": [
           {
             "name": "id",
@@ -1969,7 +1972,7 @@
         ]
       },
       "delete": {
-        "operationId": "VariantsController_delete",
+        "operationId": "variantsDelete",
         "parameters": [
           {
             "name": "id",
@@ -2034,7 +2037,7 @@
     },
     "/api/v1/variants/{id}/promote": {
       "post": {
-        "operationId": "VariantsController_promote",
+        "operationId": "variantsPromote",
         "parameters": [
           {
             "name": "id",
@@ -2089,7 +2092,7 @@
     },
     "/api/v1/tags": {
       "get": {
-        "operationId": "TagsController_list",
+        "operationId": "tagsList",
         "parameters": [
           {
             "name": "limit",
@@ -2099,7 +2102,8 @@
               "minimum": 1,
               "maximum": 200,
               "default": 50,
-              "type": "number"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -2156,7 +2160,7 @@
         ]
       },
       "post": {
-        "operationId": "TagsController_create",
+        "operationId": "tagsCreate",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -2212,7 +2216,7 @@
     },
     "/api/v1/tags/{id}": {
       "patch": {
-        "operationId": "TagsController_update",
+        "operationId": "tagsUpdate",
         "parameters": [
           {
             "name": "id",
@@ -2294,7 +2298,7 @@
         ]
       },
       "delete": {
-        "operationId": "TagsController_delete",
+        "operationId": "tagsDelete",
         "parameters": [
           {
             "name": "id",
@@ -2342,7 +2346,7 @@
     },
     "/api/v1/tags/reorder": {
       "post": {
-        "operationId": "TagsController_reorder",
+        "operationId": "tagsReorder",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -2401,7 +2405,7 @@
     },
     "/api/v1/folders": {
       "get": {
-        "operationId": "FoldersController_list",
+        "operationId": "foldersList",
         "parameters": [
           {
             "name": "limit",
@@ -2411,7 +2415,8 @@
               "minimum": 1,
               "maximum": 200,
               "default": 50,
-              "type": "number"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -2456,7 +2461,7 @@
         ]
       },
       "post": {
-        "operationId": "FoldersController_create",
+        "operationId": "foldersCreate",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -2512,7 +2517,7 @@
     },
     "/api/v1/folders/{id}": {
       "get": {
-        "operationId": "FoldersController_get",
+        "operationId": "foldersGet",
         "parameters": [
           {
             "name": "id",
@@ -2565,7 +2570,7 @@
         ]
       },
       "patch": {
-        "operationId": "FoldersController_update",
+        "operationId": "foldersUpdate",
         "parameters": [
           {
             "name": "id",
@@ -2647,7 +2652,7 @@
         ]
       },
       "delete": {
-        "operationId": "FoldersController_delete",
+        "operationId": "foldersDelete",
         "parameters": [
           {
             "name": "id",
@@ -2695,7 +2700,7 @@
     },
     "/api/v1/folders/reorder": {
       "post": {
-        "operationId": "FoldersController_reorder",
+        "operationId": "foldersReorder",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -2754,7 +2759,7 @@
     },
     "/api/v1/trades/{id}": {
       "put": {
-        "operationId": "TradesController_put",
+        "operationId": "tradesPut",
         "parameters": [
           {
             "name": "id",
@@ -2884,7 +2889,7 @@
         ]
       },
       "get": {
-        "operationId": "TradesController_get",
+        "operationId": "tradesGet",
         "parameters": [
           {
             "name": "id",
@@ -2946,7 +2951,7 @@
         ]
       },
       "delete": {
-        "operationId": "TradesController_delete",
+        "operationId": "tradesDelete",
         "parameters": [
           {
             "name": "id",
@@ -3013,7 +3018,7 @@
     },
     "/api/v1/trades": {
       "get": {
-        "operationId": "TradesController_list",
+        "operationId": "tradesList",
         "parameters": [
           {
             "name": "limit",
@@ -3023,7 +3028,8 @@
               "minimum": 1,
               "maximum": 200,
               "default": 50,
-              "type": "number"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -3228,7 +3234,7 @@
     },
     "/api/v1/trades/{tradeId}/screenshots/upload-url": {
       "post": {
-        "operationId": "ScreenshotsController_uploadUrl",
+        "operationId": "screenshotsUploadUrl",
         "parameters": [
           {
             "name": "tradeId",
@@ -3313,7 +3319,7 @@
     },
     "/api/v1/trades/{tradeId}/screenshots/{id}/confirm": {
       "post": {
-        "operationId": "ScreenshotsController_confirm",
+        "operationId": "screenshotsConfirm",
         "parameters": [
           {
             "name": "tradeId",
@@ -3386,7 +3392,7 @@
     },
     "/api/v1/trades/{tradeId}/screenshots/{id}": {
       "patch": {
-        "operationId": "ScreenshotsController_update",
+        "operationId": "screenshotsUpdate",
         "parameters": [
           {
             "name": "tradeId",
@@ -3485,7 +3491,7 @@
         ]
       },
       "delete": {
-        "operationId": "ScreenshotsController_delete",
+        "operationId": "screenshotsDelete",
         "parameters": [
           {
             "name": "tradeId",
@@ -3560,7 +3566,7 @@
     },
     "/api/v1/reviews/{date}": {
       "get": {
-        "operationId": "ReviewsController_get",
+        "operationId": "reviewsGet",
         "parameters": [
           {
             "name": "date",
@@ -3624,7 +3630,7 @@
         ]
       },
       "put": {
-        "operationId": "ReviewsController_put",
+        "operationId": "reviewsPut",
         "parameters": [
           {
             "name": "date",
@@ -3738,7 +3744,7 @@
     "/api/v1/sync": {
       "get": {
         "description": "For the app's offline copy (PLAN.md §9). Leave `since` out for a first sync. Each changed thing is sent whole and current; deleted things are listed in `deleted`. Keep calling with the returned cursor while `hasMore` is true, then store the cursor for next time.",
-        "operationId": "SyncController_changes",
+        "operationId": "syncChanges",
         "parameters": [
           {
             "name": "since",
@@ -3758,7 +3764,8 @@
               "minimum": 1,
               "maximum": 1000,
               "default": 500,
-              "type": "number"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -3802,6 +3809,1719 @@
         "summary": "Everything changed or deleted since a cursor",
         "tags": [
           "sync"
+        ]
+      }
+    },
+    "/api/v1/dashboard": {
+      "get": {
+        "operationId": "dashboardGet",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "description": "The account(s) shown; all when left out",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "The week (Monday to Sunday) or month containing `date`",
+            "schema": {
+              "default": "week",
+              "type": "string",
+              "enum": [
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "A day in the period; default today (user's time zone)",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/analytics/summary": {
+      "get": {
+        "operationId": "analyticsSummary",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "setupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "variantId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "instrumentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "session",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asia",
+                  "london",
+                  "new_york",
+                  "overlap"
+                ]
+              }
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "description": "Also apply this folder's saved filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "folderId is not one of the user's folders",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/breakdown": {
+      "get": {
+        "operationId": "analyticsBreakdown",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "setupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "variantId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "instrumentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "session",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asia",
+                  "london",
+                  "new_york",
+                  "overlap"
+                ]
+              }
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "description": "Also apply this folder's saved filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "session",
+                "setup",
+                "variant",
+                "instrument",
+                "weekday",
+                "hour",
+                "direction"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakdownDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "folderId is not one of the user's folders",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/distribution": {
+      "get": {
+        "operationId": "analyticsDistribution",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "setupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "variantId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "instrumentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "session",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asia",
+                  "london",
+                  "new_york",
+                  "overlap"
+                ]
+              }
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "description": "Also apply this folder's saved filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "width",
+            "required": false,
+            "in": "query",
+            "description": "Width of each bin in R",
+            "schema": {
+              "default": "1",
+              "type": "string",
+              "enum": [
+                "0.25",
+                "0.5",
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistributionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "folderId is not one of the user's folders",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/mistakes": {
+      "get": {
+        "operationId": "analyticsMistakes",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "setupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "variantId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "instrumentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "session",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asia",
+                  "london",
+                  "new_york",
+                  "overlap"
+                ]
+              }
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "description": "Also apply this folder's saved filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MistakesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "folderId is not one of the user's folders",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/calendar": {
+      "get": {
+        "operationId": "calendarGet",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "setupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "variantId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "instrumentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "session",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asia",
+                  "london",
+                  "new_york",
+                  "overlap"
+                ]
+              }
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last trading day (user's time zone), inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "folderId",
+            "required": false,
+            "in": "query",
+            "description": "Also apply this folder's saved filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "The month, YYYY-MM",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "folderId is not one of the user's folders",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/api/v1/compare": {
+      "get": {
+        "operationId": "compareCompare",
+        "parameters": [
+          {
+            "name": "items",
+            "required": true,
+            "in": "query",
+            "description": "2 to 4 of setup:<id> (all its variants) or variant:<id>, comma-separated",
+            "schema": {
+              "example": "variant:0193…,variant:0193…,setup:0193…",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First trading day, inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last trading day, inclusive",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_items: not 2–4 distinct setup:<id> or variant:<id>",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A setup or variant that isn't the user's",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "compare"
+        ]
+      }
+    },
+    "/api/v1/comparisons": {
+      "get": {
+        "operationId": "compareList",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "compare"
+        ]
+      },
+      "post": {
+        "operationId": "compareCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateComparisonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "compare"
+        ]
+      }
+    },
+    "/api/v1/comparisons/{id}": {
+      "delete": {
+        "operationId": "compareDelete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "compare"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "searchSearch",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Words to find; each matches as a prefix (\"mov\" finds \"moved\")",
+            "schema": {
+              "example": "moved stop",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Most results per section",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_query: no letters or digits to search for",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/reports": {
+      "get": {
+        "operationId": "reportsList",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      },
+      "post": {
+        "operationId": "reportsCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/{id}": {
+      "get": {
+        "operationId": "reportsGet",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      },
+      "delete": {
+        "operationId": "reportsDelete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/{id}/export.csv": {
+      "get": {
+        "operationId": "reportsCsv",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/csv; charset=utf-8, a header row then one row per trade",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/imports": {
+      "post": {
+        "operationId": "importsCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateImportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportUploadDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/start": {
+      "post": {
+        "operationId": "importsStart",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The file isn't uploaded, or not at the size given",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/undo": {
+      "post": {
+        "operationId": "importsUndo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The import hasn't finished",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}": {
+      "get": {
+        "operationId": "importsGet",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session, or it has ended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "imports"
         ]
       }
     }
@@ -3971,8 +5691,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -4089,8 +5810,13 @@
             "type": "string",
             "example": "USD"
           },
+          "monthlyReports": {
+            "type": "boolean",
+            "description": "Last month's report is made on the 1st (in the user's time zone)"
+          },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "sessionTimes": {
             "description": "Today's built-in session hours in the user's zone (read-only)",
@@ -4104,6 +5830,7 @@
           "timezone",
           "displayUnit",
           "baseCurrency",
+          "monthlyReports",
           "version",
           "sessionTimes"
         ]
@@ -4126,6 +5853,10 @@
           "baseCurrency": {
             "type": "string",
             "example": "USD"
+          },
+          "monthlyReports": {
+            "type": "boolean",
+            "description": "Left out: unchanged"
           }
         },
         "required": [
@@ -4146,8 +5877,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -4238,13 +5970,16 @@
             "example": "2000.00"
           },
           "closedTrades": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "openTrades": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "createdAt": {
             "type": "string",
@@ -4368,8 +6103,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -4428,7 +6164,8 @@
             "nullable": true
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -4503,8 +6240,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -4578,8 +6316,9 @@
             "description": "Decimal string; sizes round down to it"
           },
           "pricePrecision": {
-            "type": "number",
-            "example": 5
+            "type": "integer",
+            "example": 5,
+            "format": "int64"
           },
           "needsBrokerCheck": {
             "type": "boolean",
@@ -4594,7 +6333,8 @@
             "description": "user: the user's own row, shadowing any global row with that symbol"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -4650,10 +6390,11 @@
             "example": "0.01"
           },
           "pricePrecision": {
-            "type": "number",
+            "type": "integer",
             "example": 5,
             "minimum": 0,
-            "maximum": 10
+            "maximum": 10,
+            "format": "int64"
           }
         },
         "required": [
@@ -4704,10 +6445,11 @@
             "example": "0.01"
           },
           "pricePrecision": {
-            "type": "number",
+            "type": "integer",
             "example": 5,
             "minimum": 0,
-            "maximum": 10
+            "maximum": 10,
+            "format": "int64"
           }
         }
       },
@@ -4723,8 +6465,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -4774,12 +6517,14 @@
             "description": "Stop for the day at this many R lost"
           },
           "maxTradesPerDay": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "cooloffMinutes": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           }
         },
         "required": [
@@ -4810,10 +6555,12 @@
             "example": "Wait for a 15m close outside the range"
           },
           "position": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -4845,12 +6592,14 @@
             "nullable": true
           },
           "maxTradesPerDay": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "cooloffMinutes": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           }
         },
         "required": [
@@ -4895,8 +6644,9 @@
             "nullable": true
           },
           "position": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           }
         },
         "required": [
@@ -4934,7 +6684,8 @@
             "type": "string"
           },
           "position": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -4949,20 +6700,25 @@
         "type": "object",
         "properties": {
           "trades": {
-            "type": "number",
-            "description": "Closed trades"
+            "type": "integer",
+            "description": "Closed trades",
+            "format": "int64"
           },
           "openTrades": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "wins": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "losses": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "breakeven": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "winRate": {
             "type": "string",
@@ -5029,8 +6785,9 @@
             ]
           },
           "decideAfterTrades": {
-            "type": "number",
-            "description": "Sample-size goal while testing (\"6 of 20 trades\")"
+            "type": "integer",
+            "description": "Sample-size goal while testing (\"6 of 20 trades\")",
+            "format": "int64"
           },
           "overrides": {
             "description": "The variant's own limits; null fields use the setup's",
@@ -5065,7 +6822,8 @@
             "$ref": "#/components/schemas/PlaybookStatsDto"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -5147,7 +6905,8 @@
             ]
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -5212,12 +6971,14 @@
             "example": "2"
           },
           "maxTradesPerDay": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "cooloffMinutes": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "name": {
             "type": "string"
@@ -5279,12 +7040,14 @@
             "example": "2"
           },
           "maxTradesPerDay": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "cooloffMinutes": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "name": {
             "type": "string"
@@ -5339,8 +7102,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -5398,9 +7162,10 @@
             "type": "string"
           },
           "position": {
-            "type": "number",
+            "type": "integer",
             "minimum": 1,
-            "description": "Where to insert (1 first); the rest move down. Default: last"
+            "description": "Where to insert (1 first); the rest move down. Default: last",
+            "format": "int64"
           }
         },
         "required": [
@@ -5435,8 +7200,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -5517,9 +7283,10 @@
             "description": "add and replace: required"
           },
           "position": {
-            "type": "number",
+            "type": "integer",
             "nullable": true,
-            "description": "add: required. replace: optional (keeps the Base rule's)"
+            "description": "add: required. replace: optional (keeps the Base rule's)",
+            "format": "int64"
           }
         },
         "required": [
@@ -5535,17 +7302,20 @@
             "example": "2"
           },
           "maxTradesPerDay": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "cooloffMinutes": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "decideAfterTrades": {
-            "type": "number",
+            "type": "integer",
             "minimum": 1,
-            "maximum": 1000
+            "maximum": 1000,
+            "format": "int64"
           },
           "riskMode": {
             "type": "string",
@@ -5590,17 +7360,20 @@
             "example": "2"
           },
           "maxTradesPerDay": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "cooloffMinutes": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "decideAfterTrades": {
-            "type": "number",
+            "type": "integer",
             "minimum": 1,
-            "maximum": 1000
+            "maximum": 1000,
+            "format": "int64"
           },
           "riskMode": {
             "type": "string",
@@ -5647,8 +7420,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -5696,11 +7470,13 @@
             "example": "FOMO"
           },
           "position": {
-            "type": "number",
-            "description": "Order within its kind, 0 first"
+            "type": "integer",
+            "description": "Order within its kind, 0 first",
+            "format": "int64"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -5770,8 +7546,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -5882,17 +7659,18 @@
               "breakeven",
               "open"
             ],
-            "description": "By realized R: win > 0, loss < 0, breakeven = 0; open: not closed yet"
+            "description": "By realized R (net P&L for a trade without a stop): win > 0, loss < 0, breakeven = 0; open: not closed yet"
           },
           "ruleBroken": {
             "type": "boolean",
             "description": "true: only trades breaking a rule; false: only trades breaking none"
           },
           "lastDays": {
-            "type": "number",
+            "type": "integer",
             "description": "Opened in the last N trading days, today included (user's time zone)",
             "minimum": 1,
-            "maximum": 3660
+            "maximum": 3660,
+            "format": "int64"
           }
         }
       },
@@ -5916,14 +7694,17 @@
             ]
           },
           "position": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "trades": {
-            "type": "number",
-            "description": "Trades it holds now"
+            "type": "integer",
+            "description": "Trades it holds now",
+            "format": "int64"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -5993,8 +7774,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -6335,15 +8117,18 @@
             "example": "image/png"
           },
           "bytes": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "width": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "height": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "timeframeLabel": {
             "type": "string",
@@ -6351,10 +8136,12 @@
             "example": "M15"
           },
           "position": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -6413,7 +8200,8 @@
             "format": "uuid"
           },
           "version": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "accountId": {
             "type": "string",
@@ -6478,11 +8266,14 @@
             "type": "string"
           },
           "stopPrice": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "null only on an imported trade that had no stop loss"
           },
           "stopPriceInitial": {
             "type": "string",
-            "description": "The first stop; R is measured against it"
+            "nullable": true,
+            "description": "The first stop; R is measured against it. null: no stop, so no R"
           },
           "targetPrice": {
             "type": "string",
@@ -6529,6 +8320,29 @@
           "leverage": {
             "type": "string",
             "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "csv",
+              "bybit",
+              "binance",
+              "ctrader",
+              "mt4",
+              "mt5"
+            ],
+            "description": "manual, or where it was imported from"
+          },
+          "externalId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The broker's id of an imported trade"
+          },
+          "brokerPnl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The broker's own P&L on an imported trade; when set it is the net P&L"
           },
           "fxRateUsed": {
             "type": "string",
@@ -6590,7 +8404,7 @@
               "breakeven"
             ],
             "nullable": true,
-            "description": "By realized R; null while open"
+            "description": "By realized R (by net P&L when the trade has no stop); null while open"
           },
           "ruleBreaks": {
             "type": "array",
@@ -6691,6 +8505,9 @@
           "commission",
           "swapFunding",
           "leverage",
+          "source",
+          "externalId",
+          "brokerPnl",
           "fxRateUsed",
           "riskMode",
           "riskValue",
@@ -6728,8 +8545,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -6761,20 +8579,25 @@
         "type": "object",
         "properties": {
           "trades": {
-            "type": "number",
-            "description": "Trades matching, open and closed"
+            "type": "integer",
+            "description": "Trades matching, open and closed",
+            "format": "int64"
           },
           "closed": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "wins": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "losses": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "breakeven": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "winRate": {
             "type": "string",
@@ -6791,8 +8614,9 @@
             "description": "Sum of realized R"
           },
           "ruleBroken": {
-            "type": "number",
-            "description": "Trades breaking a rule"
+            "type": "integer",
+            "description": "Trades breaking a rule",
+            "format": "int64"
           }
         },
         "required": [
@@ -6853,10 +8677,11 @@
             ]
           },
           "bytes": {
-            "type": "number",
+            "type": "integer",
             "minimum": 1,
             "maximum": 10485760,
-            "description": "Exact file size; the upload must match it"
+            "description": "Exact file size; the upload must match it",
+            "format": "int64"
           },
           "timeframeLabel": {
             "type": "string",
@@ -6903,8 +8728,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -6941,9 +8767,10 @@
             "example": "H4"
           },
           "position": {
-            "type": "number",
+            "type": "integer",
             "minimum": 0,
-            "description": "New place among the trade's screenshots, 0 first; the others shift"
+            "description": "New place among the trade's screenshots, 0 first; the others shift",
+            "format": "int64"
           }
         }
       },
@@ -6951,11 +8778,13 @@
         "type": "object",
         "properties": {
           "trades": {
-            "type": "number",
-            "description": "Trades opened that trading day"
+            "type": "integer",
+            "description": "Trades opened that trading day",
+            "format": "int64"
           },
           "closed": {
-            "type": "number"
+            "type": "integer",
+            "format": "int64"
           },
           "netR": {
             "type": "string",
@@ -6989,8 +8818,9 @@
             "description": "false: nothing written for this day yet (fields null, version 0)"
           },
           "version": {
-            "type": "number",
-            "description": "0 when nothing is saved yet"
+            "type": "integer",
+            "description": "0 when nothing is saved yet",
+            "format": "int64"
           },
           "planBias": {
             "type": "string",
@@ -7017,22 +8847,25 @@
             "nullable": true
           },
           "sleep": {
-            "type": "number",
+            "type": "integer",
             "nullable": true,
             "minimum": 1,
-            "maximum": 5
+            "maximum": 5,
+            "format": "int64"
           },
           "focus": {
-            "type": "number",
+            "type": "integer",
             "nullable": true,
             "minimum": 1,
-            "maximum": 5
+            "maximum": 5,
+            "format": "int64"
           },
           "patience": {
-            "type": "number",
+            "type": "integer",
             "nullable": true,
             "minimum": 1,
-            "maximum": 5
+            "maximum": 5,
+            "format": "int64"
           },
           "reviewedAt": {
             "type": "string",
@@ -7096,16 +8929,19 @@
             "nullable": true
           },
           "sleep": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "focus": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "patience": {
-            "type": "number",
-            "nullable": true
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
           },
           "reviewedAt": {
             "type": "string",
@@ -7134,8 +8970,9 @@
             "example": "Conflict"
           },
           "status": {
-            "type": "number",
-            "example": 409
+            "type": "integer",
+            "example": 409,
+            "format": "int64"
           },
           "code": {
             "type": "string",
@@ -7285,6 +9122,2675 @@
           "settings",
           "reviews",
           "deleted"
+        ]
+      },
+      "DashboardPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First trading day; null: from the first trade"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last trading day; null: up to now"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "isoWeek": {
+            "type": "integer",
+            "example": 50,
+            "description": "ISO week number of the period's first day",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind",
+          "isoWeek"
+        ]
+      },
+      "UnitsDto": {
+        "type": "object",
+        "properties": {
+          "displayUnit": {
+            "type": "string",
+            "enum": [
+              "r",
+              "money",
+              "pips"
+            ],
+            "description": "The unit the user chose to see results in"
+          },
+          "currency": {
+            "type": "string",
+            "example": "USD",
+            "description": "The currency of every money amount (the user's base currency)"
+          }
+        },
+        "required": [
+          "displayUnit",
+          "currency"
+        ]
+      },
+      "PeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First trading day; null: from the first trade"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last trading day; null: up to now"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "NullableAmountsDto": {
+        "type": "object",
+        "properties": {
+          "r": {
+            "type": "string",
+            "nullable": true
+          },
+          "money": {
+            "type": "string",
+            "nullable": true
+          },
+          "pips": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "r",
+          "money",
+          "pips"
+        ]
+      },
+      "AmountsDto": {
+        "type": "object",
+        "properties": {
+          "r": {
+            "type": "string",
+            "example": "3.40",
+            "description": "R multiples (trades with a stop)"
+          },
+          "money": {
+            "type": "string",
+            "example": "1286.00",
+            "description": "Money in the base currency, over the trades a rate converts (see unconvertedTrades)"
+          },
+          "pips": {
+            "type": "string",
+            "example": "42.5",
+            "description": "Pips (points for indices and crypto)"
+          },
+          "unconvertedTrades": {
+            "type": "integer",
+            "example": 0,
+            "description": "Closed trades left out of money: no exchange rate converts them",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "r",
+          "money",
+          "pips",
+          "unconvertedTrades"
+        ]
+      },
+      "RuleBreakCountDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "unchecked_rule",
+              "risk_above_limit",
+              "after_daily_loss_stop",
+              "over_max_trades_per_day",
+              "in_cooloff"
+            ]
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Trades breaking it",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "kind",
+          "trades"
+        ]
+      },
+      "StreakDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "loss"
+            ]
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "result",
+          "length"
+        ]
+      },
+      "StreaksDto": {
+        "type": "object",
+        "properties": {
+          "longestWin": {
+            "type": "integer",
+            "description": "Most wins in a row",
+            "format": "int64"
+          },
+          "longestLoss": {
+            "type": "integer",
+            "description": "Most losses in a row",
+            "format": "int64"
+          },
+          "current": {
+            "nullable": true,
+            "description": "The run the latest closed trade belongs to; null after a breakeven or with none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StreakDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "longestWin",
+          "longestLoss",
+          "current"
+        ]
+      },
+      "EquityPointDto": {
+        "type": "object",
+        "properties": {
+          "tradeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The trade closed at this point"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Trading day closed on, user's time zone"
+          },
+          "total": {
+            "description": "Running total of every closed trade so far",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AmountsDto"
+              }
+            ]
+          },
+          "rulesFollowed": {
+            "description": "Running total of the trades that broke no rule: the result had every rule been followed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AmountsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tradeId",
+          "closedAt",
+          "day",
+          "total",
+          "rulesFollowed"
+        ]
+      },
+      "SummaryDto": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "$ref": "#/components/schemas/UnitsDto"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodDto"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Closed trades",
+            "format": "int64"
+          },
+          "openTrades": {
+            "type": "integer",
+            "description": "Trades still open",
+            "format": "int64"
+          },
+          "wins": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "losses": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "breakeven": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "winRate": {
+            "type": "string",
+            "nullable": true,
+            "example": "54.0",
+            "description": "Wins ÷ closed × 100, 1 decimal"
+          },
+          "avgR": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.31",
+            "description": "Average realized R (trades with a stop)"
+          },
+          "avgWinR": {
+            "type": "string",
+            "nullable": true
+          },
+          "avgLossR": {
+            "type": "string",
+            "nullable": true
+          },
+          "profitFactor": {
+            "type": "string",
+            "nullable": true,
+            "example": "2.80",
+            "description": "Σ R of wins ÷ |Σ R of losses|; null with no losses"
+          },
+          "expectancy": {
+            "description": "Average result per closed trade (in R, the same as avgR)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NullableAmountsDto"
+              }
+            ]
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          },
+          "ifRulesFollowed": {
+            "description": "Net of the trades that broke no rule",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AmountsDto"
+              }
+            ]
+          },
+          "ruleBroken": {
+            "type": "integer",
+            "description": "Trades (open or closed) breaking at least one rule",
+            "format": "int64"
+          },
+          "ruleBreaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleBreakCountDto"
+            }
+          },
+          "worstDipR": {
+            "type": "string",
+            "example": "-2.00",
+            "description": "Worst dip of the running R, closing order (0 or negative)"
+          },
+          "streaks": {
+            "$ref": "#/components/schemas/StreaksDto"
+          },
+          "equityCurve": {
+            "description": "One point per closed trade, closing order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquityPointDto"
+            }
+          }
+        },
+        "required": [
+          "units",
+          "period",
+          "trades",
+          "openTrades",
+          "wins",
+          "losses",
+          "breakeven",
+          "winRate",
+          "avgR",
+          "avgWinR",
+          "avgLossR",
+          "profitFactor",
+          "expectancy",
+          "net",
+          "ifRulesFollowed",
+          "ruleBroken",
+          "ruleBreaks",
+          "worstDipR",
+          "streaks",
+          "equityCurve"
+        ]
+      },
+      "EquityDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "The 1st of the month the period starts in"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "The period's last day"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquityPointDto"
+            }
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          },
+          "ifRulesFollowed": {
+            "description": "What following every rule would have made",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AmountsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "points",
+          "net",
+          "ifRulesFollowed"
+        ]
+      },
+      "RecentTradeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string",
+            "example": "EURUSD"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "session": {
+            "type": "string",
+            "enum": [
+              "asia",
+              "london",
+              "new_york",
+              "overlap"
+            ],
+            "nullable": true
+          },
+          "setupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "loss",
+              "breakeven"
+            ],
+            "nullable": true
+          },
+          "amounts": {
+            "description": "null while open",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NullableAmountsDto"
+              }
+            ]
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "ruleBroken": {
+            "type": "boolean",
+            "description": "Breaks at least one rule"
+          }
+        },
+        "required": [
+          "id",
+          "symbol",
+          "direction",
+          "session",
+          "setupName",
+          "variantKey",
+          "status",
+          "result",
+          "amounts",
+          "openedAt",
+          "day",
+          "ruleBroken"
+        ]
+      },
+      "ReviewDueDto": {
+        "type": "object",
+        "properties": {
+          "tradesNeedingNotes": {
+            "type": "integer",
+            "description": "Closed trades in the period missing notes or a screenshot",
+            "format": "int64"
+          },
+          "daysUnreviewed": {
+            "type": "integer",
+            "description": "Trading days in the period with trades and no review marked done",
+            "format": "int64"
+          },
+          "unreviewedDays": {
+            "description": "Those days, oldest first",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        },
+        "required": [
+          "tradesNeedingNotes",
+          "daysUnreviewed",
+          "unreviewedDays"
+        ]
+      },
+      "BreakdownGroupDto": {
+        "type": "object",
+        "properties": {
+          "trades": {
+            "type": "integer",
+            "description": "Closed trades",
+            "format": "int64"
+          },
+          "wins": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "losses": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "breakeven": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "winRate": {
+            "type": "string",
+            "nullable": true
+          },
+          "avgR": {
+            "type": "string",
+            "nullable": true
+          },
+          "profitFactor": {
+            "type": "string",
+            "nullable": true
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          },
+          "key": {
+            "type": "string",
+            "description": "session: asia, london, overlap, new_york or none; setup, variant, instrument: the id; weekday: 1 (Monday) to 7; hour: 0 to 23 (user's time zone, opening time); direction: long or short"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Setup name, variant name or symbol; null for the other groupings"
+          },
+          "setupName": {
+            "type": "string",
+            "nullable": true,
+            "description": "variant: its setup's name"
+          },
+          "variantKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "variant: its key (A, B…)"
+          }
+        },
+        "required": [
+          "trades",
+          "wins",
+          "losses",
+          "breakeven",
+          "winRate",
+          "avgR",
+          "profitFactor",
+          "net",
+          "key",
+          "name",
+          "setupName",
+          "variantKey"
+        ]
+      },
+      "LastSyncDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "csv",
+              "bybit",
+              "binance",
+              "ctrader",
+              "mt4",
+              "mt5"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "accountName",
+          "source"
+        ]
+      },
+      "DashboardDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/DashboardPeriodDto"
+          },
+          "summary": {
+            "description": "The period's results; its equityCurve covers the period only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SummaryDto"
+              }
+            ]
+          },
+          "equity": {
+            "description": "From the 1st of the period's first month to the period's end, for the dashboard's curve",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EquityDto"
+              }
+            ]
+          },
+          "recentTrades": {
+            "description": "The latest five trades opened, any period",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentTradeDto"
+            }
+          },
+          "review": {
+            "$ref": "#/components/schemas/ReviewDueDto"
+          },
+          "setups": {
+            "description": "The period's results per setup, best average R first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownGroupDto"
+            }
+          },
+          "totalTrades": {
+            "type": "integer",
+            "description": "Live trades in these accounts, all time",
+            "format": "int64"
+          },
+          "lastSync": {
+            "nullable": true,
+            "description": "The latest finished import or broker sync",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LastSyncDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "period",
+          "summary",
+          "equity",
+          "recentTrades",
+          "review",
+          "setups",
+          "totalTrades",
+          "lastSync"
+        ]
+      },
+      "BreakdownDto": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "$ref": "#/components/schemas/UnitsDto"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "session",
+              "setup",
+              "variant",
+              "instrument",
+              "weekday",
+              "hour",
+              "direction"
+            ]
+          },
+          "groups": {
+            "description": "session: the four sessions, then none if any trade had none; weekday: all 7; hour: all 24; direction: both; setup, variant, instrument: those with trades, most net R first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownGroupDto"
+            }
+          }
+        },
+        "required": [
+          "units",
+          "by",
+          "groups"
+        ]
+      },
+      "BinDto": {
+        "type": "object",
+        "properties": {
+          "r": {
+            "type": "string",
+            "example": "-1",
+            "description": "The bin's middle: trades whose R rounds (half-even) to this multiple of the width"
+          },
+          "trades": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "r",
+          "trades"
+        ]
+      },
+      "DistributionDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "string",
+            "example": "1"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Closed trades with R",
+            "format": "int64"
+          },
+          "withoutR": {
+            "type": "integer",
+            "description": "Closed trades with no R (no stop), not in the bins",
+            "format": "int64"
+          },
+          "bins": {
+            "description": "Every bin from the lowest to the highest, empty ones included",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinDto"
+            }
+          }
+        },
+        "required": [
+          "width",
+          "trades",
+          "withoutR",
+          "bins"
+        ]
+      },
+      "MistakeTagDto": {
+        "type": "object",
+        "properties": {
+          "tagId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Moved stop"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Closed trades with the tag",
+            "format": "int64"
+          },
+          "net": {
+            "description": "Their total result: what the mistake cost (negative) or made",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AmountsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tagId",
+          "name",
+          "trades",
+          "net"
+        ]
+      },
+      "RuleBreakCostDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "unchecked_rule",
+              "risk_above_limit",
+              "after_daily_loss_stop",
+              "over_max_trades_per_day",
+              "in_cooloff"
+            ]
+          },
+          "trades": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          }
+        },
+        "required": [
+          "kind",
+          "trades",
+          "net"
+        ]
+      },
+      "SkippedRuleDto": {
+        "type": "object",
+        "properties": {
+          "setupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "setupName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The rule's wording on the trades' checklists"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Closed trades where it wasn't followed",
+            "format": "int64"
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          }
+        },
+        "required": [
+          "setupId",
+          "setupName",
+          "kind",
+          "text",
+          "trades",
+          "net"
+        ]
+      },
+      "MistakesDto": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "$ref": "#/components/schemas/UnitsDto"
+          },
+          "tags": {
+            "description": "Mistake tags on closed trades, costliest (lowest R) first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MistakeTagDto"
+            }
+          },
+          "ruleBreaks": {
+            "description": "Each kind of rule break on closed trades, costliest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleBreakCostDto"
+            }
+          },
+          "skippedRules": {
+            "description": "Checklist rules not followed on closed trades, costliest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedRuleDto"
+            }
+          }
+        },
+        "required": [
+          "units",
+          "tags",
+          "ruleBreaks",
+          "skippedRules"
+        ]
+      },
+      "CalendarDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "inMonth": {
+            "type": "boolean",
+            "description": "false for the days of the weeks around the month"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Trades opened that trading day",
+            "format": "int64"
+          },
+          "closed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "wins": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "losses": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "net": {
+            "description": "Net of the day's closed trades",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AmountsDto"
+              }
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "loss",
+              "breakeven"
+            ],
+            "nullable": true,
+            "description": "By the day's net R when every closed trade has R; when one has none (an import without a stop), by the day's net money as shown; null when that money leaves a trade out (no rate) or nothing closed"
+          },
+          "ruleBroken": {
+            "type": "integer",
+            "description": "Trades breaking a rule",
+            "format": "int64"
+          },
+          "reviewWritten": {
+            "type": "boolean",
+            "description": "A daily review is written"
+          },
+          "reviewed": {
+            "type": "boolean",
+            "description": "The review is marked done"
+          }
+        },
+        "required": [
+          "date",
+          "inMonth",
+          "trades",
+          "closed",
+          "wins",
+          "losses",
+          "net",
+          "result",
+          "ruleBroken",
+          "reviewWritten",
+          "reviewed"
+        ]
+      },
+      "CalendarWeekDto": {
+        "type": "object",
+        "properties": {
+          "isoWeek": {
+            "type": "integer",
+            "example": 50,
+            "format": "int64"
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Monday"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Sunday"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "All seven days, those outside the month included",
+            "format": "int64"
+          },
+          "closed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          }
+        },
+        "required": [
+          "isoWeek",
+          "from",
+          "to",
+          "trades",
+          "closed",
+          "net"
+        ]
+      },
+      "CalendarTotalsDto": {
+        "type": "object",
+        "properties": {
+          "trades": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "closed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          },
+          "winRate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Wins ÷ closed × 100, 1 decimal"
+          },
+          "tradingDays": {
+            "type": "integer",
+            "description": "Days with trades",
+            "format": "int64"
+          },
+          "greenDays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "redDays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reviewedDays": {
+            "type": "integer",
+            "description": "Trading days whose review is marked done",
+            "format": "int64"
+          },
+          "ruleBroken": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "trades",
+          "closed",
+          "net",
+          "winRate",
+          "tradingDays",
+          "greenDays",
+          "redDays",
+          "reviewedDays",
+          "ruleBroken"
+        ]
+      },
+      "CalendarDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Today on the user's clock"
+          },
+          "units": {
+            "$ref": "#/components/schemas/UnitsDto"
+          },
+          "days": {
+            "description": "Monday of the first week to Sunday of the last, in order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarDayDto"
+            }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarWeekDto"
+            }
+          },
+          "totals": {
+            "description": "The month's own days only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarTotalsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "today",
+          "units",
+          "days",
+          "weeks",
+          "totals"
+        ]
+      },
+      "CompareItemDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "variant:0193…",
+            "description": "As asked for"
+          },
+          "setupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "null: every variant of the setup"
+          },
+          "name": {
+            "type": "string",
+            "example": "Tight stop",
+            "description": "The variant's name, or the setup's for a whole setup"
+          },
+          "setupName": {
+            "type": "string",
+            "example": "London breakout"
+          },
+          "variantKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "B"
+          },
+          "variantStatus": {
+            "type": "string",
+            "enum": [
+              "main",
+              "testing",
+              "retired"
+            ],
+            "nullable": true
+          },
+          "decideAfterTrades": {
+            "type": "integer",
+            "nullable": true,
+            "description": "A variant's sample-size goal",
+            "format": "int64"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Closed trades",
+            "format": "int64"
+          },
+          "wins": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "winRate": {
+            "type": "string",
+            "nullable": true
+          },
+          "avgR": {
+            "type": "string",
+            "nullable": true
+          },
+          "netR": {
+            "type": "string",
+            "example": "10.50"
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          },
+          "profitFactor": {
+            "type": "string",
+            "nullable": true,
+            "description": "In R; null when no trade lost R (then, with winning R, it is the best)"
+          },
+          "worstDipR": {
+            "type": "string",
+            "example": "-2.00",
+            "description": "Worst dip of the running R (max drawdown), 0 or negative"
+          },
+          "rulesFollowedPct": {
+            "type": "string",
+            "nullable": true,
+            "description": "Closed trades breaking no rule ÷ closed × 100"
+          },
+          "bestSession": {
+            "type": "string",
+            "enum": [
+              "asia",
+              "london",
+              "new_york",
+              "overlap"
+            ],
+            "nullable": true,
+            "description": "The session with the highest net R"
+          },
+          "series": {
+            "example": [
+              "1.00",
+              "0.00",
+              "2.10"
+            ],
+            "description": "Running R after trade 1, 2, 3… in closing order (trades with R)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ref",
+          "setupId",
+          "variantId",
+          "name",
+          "setupName",
+          "variantKey",
+          "variantStatus",
+          "decideAfterTrades",
+          "trades",
+          "wins",
+          "winRate",
+          "avgR",
+          "netR",
+          "net",
+          "profitFactor",
+          "worstDipR",
+          "rulesFollowedPct",
+          "bestSession",
+          "series"
+        ]
+      },
+      "BestDto": {
+        "type": "object",
+        "properties": {
+          "winRate": {
+            "description": "refs of the best item(s) for each metric; ties list all",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "avgR": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "netR": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "profitFactor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "worstDipR": {
+            "description": "The smallest dip",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rulesFollowedPct": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "winRate",
+          "avgR",
+          "netR",
+          "profitFactor",
+          "worstDipR",
+          "rulesFollowedPct"
+        ]
+      },
+      "RuleDiffDto": {
+        "type": "object",
+        "properties": {
+          "numberA": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The rule's number (1-based) in the first variant's checklist; null: it doesn't have it",
+            "format": "int64"
+          },
+          "numberB": {
+            "type": "integer",
+            "nullable": true,
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "skip"
+            ]
+          },
+          "textA": {
+            "type": "string",
+            "nullable": true
+          },
+          "textB": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "numberA",
+          "numberB",
+          "kind",
+          "textA",
+          "textB"
+        ]
+      },
+      "RuleDifferencesDto": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "setupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rulesA": {
+            "type": "integer",
+            "description": "Rules in A's checklist",
+            "format": "int64"
+          },
+          "rulesB": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "same": {
+            "description": "A's numbers of the rules B has word for word",
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleDiffDto"
+            }
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "setupId",
+          "rulesA",
+          "rulesB",
+          "same",
+          "differences"
+        ]
+      },
+      "FindingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "higher_avg_r",
+              "smaller_dip",
+              "higher_win_rate",
+              "more_rules_followed",
+              "small_sample",
+              "no_trades"
+            ]
+          },
+          "item": {
+            "type": "string",
+            "description": "The item it is about (ref)"
+          },
+          "other": {
+            "type": "string",
+            "nullable": true,
+            "description": "The item it is measured against"
+          },
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "example": "1.10"
+          },
+          "otherValue": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.70"
+          },
+          "text": {
+            "type": "string",
+            "example": "Higher average R: Tight stop, +1.1R vs +0.7R"
+          }
+        },
+        "required": [
+          "kind",
+          "item",
+          "other",
+          "value",
+          "otherValue",
+          "text"
+        ]
+      },
+      "CompareDto": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "$ref": "#/components/schemas/UnitsDto"
+          },
+          "items": {
+            "description": "In the order asked for",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompareItemDto"
+            }
+          },
+          "best": {
+            "$ref": "#/components/schemas/BestDto"
+          },
+          "ruleDifferences": {
+            "description": "For each two variants of one setup",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleDifferencesDto"
+            }
+          },
+          "findings": {
+            "description": "From fixed rules, not a model",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FindingDto"
+            }
+          }
+        },
+        "required": [
+          "units",
+          "items",
+          "best",
+          "ruleDifferences",
+          "findings"
+        ]
+      },
+      "ComparisonItemDto": {
+        "type": "object",
+        "properties": {
+          "setupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ref": {
+            "type": "string",
+            "example": "variant:0193…",
+            "description": "Ready for GET /compare?items="
+          }
+        },
+        "required": [
+          "setupId",
+          "variantId",
+          "ref"
+        ]
+      },
+      "ComparisonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparisonItemDto"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "items",
+          "from",
+          "to",
+          "createdAt",
+          "version"
+        ]
+      },
+      "ComparisonPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparisonDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ComparisonItemInput": {
+        "type": "object",
+        "properties": {
+          "setupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "null: all variants"
+          }
+        },
+        "required": [
+          "setupId"
+        ]
+      },
+      "CreateComparisonDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparisonItemInput"
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "items"
+        ]
+      },
+      "SearchTradeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string",
+            "example": "GBPJPY"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "setupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Trading day opened"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "loss",
+              "breakeven"
+            ],
+            "nullable": true
+          },
+          "amounts": {
+            "description": "null while open",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NullableAmountsDto"
+              }
+            ]
+          },
+          "matched": {
+            "type": "array",
+            "description": "What matched",
+            "items": {
+              "type": "string",
+              "enum": [
+                "notes",
+                "symbol",
+                "setup",
+                "tag"
+              ]
+            }
+          },
+          "snippet": {
+            "type": "string",
+            "nullable": true,
+            "example": "moved stop to breakeven too early",
+            "description": "The matching part of the notes"
+          }
+        },
+        "required": [
+          "id",
+          "symbol",
+          "direction",
+          "status",
+          "setupName",
+          "variantKey",
+          "openedAt",
+          "day",
+          "result",
+          "amounts",
+          "matched",
+          "snippet"
+        ]
+      },
+      "SearchTradesDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Every matching trade",
+            "format": "int64"
+          },
+          "items": {
+            "description": "Best match first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchTradeDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ]
+      },
+      "SearchReviewDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "snippet": {
+            "type": "string",
+            "example": "Stop moving the stop. Set it and walk away."
+          }
+        },
+        "required": [
+          "date",
+          "snippet"
+        ]
+      },
+      "SearchReviewsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "description": "Best match first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchReviewDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ]
+      },
+      "SearchTagDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mood",
+              "mistake"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "example": "Moved stop"
+          },
+          "trades": {
+            "type": "integer",
+            "description": "Live trades with the tag",
+            "format": "int64"
+          },
+          "netR": {
+            "type": "string",
+            "example": "-4.20",
+            "description": "Σ realized R of its closed trades"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "trades",
+          "netR"
+        ]
+      },
+      "SearchDto": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string"
+          },
+          "trades": {
+            "$ref": "#/components/schemas/SearchTradesDto"
+          },
+          "reviews": {
+            "description": "Daily reviews, all six text fields",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SearchReviewsDto"
+              }
+            ]
+          },
+          "tags": {
+            "description": "Tags whose name matches",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchTagDto"
+            }
+          }
+        },
+        "required": [
+          "q",
+          "trades",
+          "reviews",
+          "tags"
+        ]
+      },
+      "ReportHeadlineDto": {
+        "type": "object",
+        "properties": {
+          "trades": {
+            "type": "integer",
+            "description": "Closed trades",
+            "format": "int64"
+          },
+          "winRate": {
+            "type": "string",
+            "nullable": true
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          }
+        },
+        "required": [
+          "trades",
+          "winRate",
+          "net"
+        ]
+      },
+      "ReportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "November 2026"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "accountIds": {
+            "description": "Empty: every account",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "Made by the monthly job"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/ReportHeadlineDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "periodStart",
+          "periodEnd",
+          "accountIds",
+          "auto",
+          "headline",
+          "createdAt",
+          "version"
+        ]
+      },
+      "ReportPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ReportIncludeDto": {
+        "type": "object",
+        "properties": {
+          "breakdowns": {
+            "type": "boolean",
+            "default": true,
+            "description": "Breakdowns by session, setup and instrument"
+          },
+          "mistakes": {
+            "type": "boolean",
+            "default": true,
+            "description": "Mistake tags, rule breaks and skipped rules"
+          },
+          "days": {
+            "type": "boolean",
+            "default": true,
+            "description": "Each trading day's result"
+          },
+          "trades": {
+            "type": "boolean",
+            "default": true,
+            "description": "The list of trades"
+          }
+        }
+      },
+      "CreateReportDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "FTMO challenge · phase 1"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date",
+            "description": "First trading day, inclusive"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date",
+            "description": "Last trading day, inclusive"
+          },
+          "accountIds": {
+            "description": "Empty or left out: every account",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "include": {
+            "$ref": "#/components/schemas/ReportIncludeDto"
+          }
+        },
+        "required": [
+          "name",
+          "periodStart",
+          "periodEnd"
+        ]
+      },
+      "ReportAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ]
+      },
+      "ReportDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "trades": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "net": {
+            "$ref": "#/components/schemas/AmountsDto"
+          }
+        },
+        "required": [
+          "date",
+          "trades",
+          "net"
+        ]
+      },
+      "ReportTradeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "setupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "session": {
+            "type": "string",
+            "enum": [
+              "asia",
+              "london",
+              "new_york",
+              "overlap"
+            ],
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "loss",
+              "breakeven"
+            ],
+            "nullable": true
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/NullableAmountsDto"
+          },
+          "ruleBroken": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "symbol",
+          "direction",
+          "accountName",
+          "setupName",
+          "variantKey",
+          "session",
+          "status",
+          "result",
+          "amounts",
+          "ruleBroken"
+        ]
+      },
+      "ReportSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "units": {
+            "$ref": "#/components/schemas/UnitsDto"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportAccountDto"
+            }
+          },
+          "summary": {
+            "description": "Its equity curve thinned to 500 points at most",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SummaryDto"
+              }
+            ]
+          },
+          "bySession": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownGroupDto"
+            }
+          },
+          "bySetup": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownGroupDto"
+            }
+          },
+          "byInstrument": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownGroupDto"
+            }
+          },
+          "mistakes": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MistakesDto"
+              }
+            ]
+          },
+          "days": {
+            "description": "Trading days with trades",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportDayDto"
+            }
+          },
+          "tradesTotal": {
+            "type": "integer",
+            "description": "Trades in the report (the CSV export has them all)",
+            "format": "int64"
+          },
+          "trades": {
+            "description": "The latest 1,000 at most, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportTradeDto"
+            }
+          }
+        },
+        "required": [
+          "generatedAt",
+          "units",
+          "accounts",
+          "summary",
+          "bySession",
+          "bySetup",
+          "byInstrument",
+          "mistakes",
+          "days",
+          "tradesTotal",
+          "trades"
+        ]
+      },
+      "ReportDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "November 2026"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "accountIds": {
+            "description": "Empty: every account",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "Made by the monthly job"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/ReportHeadlineDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "include": {
+            "$ref": "#/components/schemas/ReportIncludeDto"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/ReportSnapshotDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "periodStart",
+          "periodEnd",
+          "accountIds",
+          "auto",
+          "headline",
+          "createdAt",
+          "version",
+          "include",
+          "snapshot"
+        ]
+      },
+      "ImportColumnsDto": {
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "description": "The broker's id for the trade; without one, a trade is known by its symbol, side, times, prices and size"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Required"
+          },
+          "direction": {
+            "type": "string",
+            "description": "Required: buy/sell or long/short; other rows (deposits, balance) are skipped"
+          },
+          "openedAt": {
+            "type": "string",
+            "description": "Left out: the close time is used"
+          },
+          "closedAt": {
+            "type": "string",
+            "description": "Required; rows without one are still open and are skipped"
+          },
+          "entryPrice": {
+            "type": "string",
+            "description": "Required"
+          },
+          "exitPrice": {
+            "type": "string",
+            "description": "Required"
+          },
+          "size": {
+            "type": "string",
+            "description": "Required, in lots or units"
+          },
+          "stopPrice": {
+            "type": "string",
+            "description": "The last stop; kept only while it is on the losing side of the entry"
+          },
+          "targetPrice": {
+            "type": "string"
+          },
+          "commission": {
+            "type": "string"
+          },
+          "swap": {
+            "type": "string",
+            "description": "Swap or funding"
+          },
+          "taxes": {
+            "type": "string",
+            "description": "Added to commission"
+          },
+          "pnl": {
+            "type": "string",
+            "description": "The broker's P&L; it is the trade's net P&L"
+          }
+        }
+      },
+      "ImportMappingInput": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/ImportColumnsDto"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "broker:new-york-close",
+            "description": "The clock the file's times are on: an IANA zone, or broker:new-york-close (New York + 7 h: UTC+2, UTC+3 in US summer time). Required for mt4 and mt5; default UTC otherwise"
+          },
+          "dateFormat": {
+            "type": "string",
+            "enum": [
+              "YYYY.MM.DD",
+              "YYYY-MM-DD",
+              "DD/MM/YYYY",
+              "MM/DD/YYYY",
+              "DD.MM.YYYY",
+              "ISO"
+            ],
+            "description": "Time of day after the date, seconds optional"
+          },
+          "directionOf": {
+            "type": "string",
+            "enum": [
+              "opening",
+              "closing"
+            ],
+            "description": "closing: the column says how it closed, so sell is long"
+          },
+          "feesPaidAre": {
+            "type": "string",
+            "enum": [
+              "negative",
+              "positive"
+            ],
+            "description": "How the file writes a paid commission or swap"
+          },
+          "pnlIncludesFees": {
+            "type": "boolean",
+            "description": "The P&L column is already after commission and swap"
+          },
+          "decimalComma": {
+            "type": "boolean",
+            "description": "Commas are the decimal point. Left out: a semicolon file with numbers like 1,10 has them"
+          },
+          "sizeIn": {
+            "type": "string",
+            "enum": [
+              "lots",
+              "units",
+              "auto"
+            ],
+            "description": "What the size column counts; auto: a cell's own Lots or asset suffix, else units from 1,000 up on a contract of 1,000 or more"
+          },
+          "symbols": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "GER30": "GER40"
+            },
+            "description": "The file's symbol → the journal's"
+          }
+        }
+      },
+      "CreateImportDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The account the trades go into"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "mt4",
+              "mt5",
+              "ctrader",
+              "bybit",
+              "binance",
+              "custom"
+            ]
+          },
+          "mapping": {
+            "$ref": "#/components/schemas/ImportMappingInput"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10485760,
+            "description": "Exact file size; the upload must match it",
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true,
+            "example": "statement.csv"
+          }
+        },
+        "required": [
+          "accountId",
+          "preset",
+          "bytes"
+        ]
+      },
+      "ImportMappingDto": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/ImportColumnsDto"
+          },
+          "timeZone": {
+            "type": "string",
+            "nullable": true,
+            "description": "null: not given yet (mt4 and mt5 need one)"
+          },
+          "dateFormat": {
+            "type": "string",
+            "enum": [
+              "YYYY.MM.DD",
+              "YYYY-MM-DD",
+              "DD/MM/YYYY",
+              "MM/DD/YYYY",
+              "DD.MM.YYYY",
+              "ISO"
+            ]
+          },
+          "directionOf": {
+            "type": "string",
+            "enum": [
+              "opening",
+              "closing"
+            ]
+          },
+          "feesPaidAre": {
+            "type": "string",
+            "enum": [
+              "negative",
+              "positive"
+            ]
+          },
+          "pnlIncludesFees": {
+            "type": "boolean"
+          },
+          "decimalComma": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "null: worked out from the file"
+          },
+          "sizeIn": {
+            "type": "string",
+            "enum": [
+              "lots",
+              "units",
+              "auto"
+            ]
+          },
+          "symbols": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "columns",
+          "timeZone",
+          "dateFormat",
+          "directionOf",
+          "feesPaidAre",
+          "pnlIncludesFees",
+          "decimalComma",
+          "sizeIn",
+          "symbols"
+        ]
+      },
+      "ImportRowErrorDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "description": "Line in the file",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string",
+            "example": "unknown_instrument"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "code",
+          "detail"
+        ]
+      },
+      "ImportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "mt4",
+              "mt5",
+              "ctrader",
+              "bybit",
+              "binance",
+              "custom"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mapping": {
+            "$ref": "#/components/schemas/ImportMappingDto"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "description": "pending until the job picks it up after start"
+          },
+          "rows": {
+            "type": "integer",
+            "description": "Trade rows read (deposits and other lines not counted)",
+            "format": "int64"
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "duplicates": {
+            "type": "integer",
+            "description": "Already in the account (same broker id)",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Rows that could not be imported; see errors",
+            "format": "int64"
+          },
+          "errors": {
+            "description": "The first 500",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowErrorDto"
+            }
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the whole file failed"
+          },
+          "syncRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "undoneAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set once undone: its trades are deleted"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "preset",
+          "fileName",
+          "bytes",
+          "mapping",
+          "status",
+          "rows",
+          "imported",
+          "duplicates",
+          "failed",
+          "errors",
+          "error",
+          "syncRunId",
+          "createdAt",
+          "startedAt",
+          "finishedAt",
+          "undoneAt"
+        ]
+      },
+      "ImportUploadDto": {
+        "type": "object",
+        "properties": {
+          "import": {
+            "$ref": "#/components/schemas/ImportDto"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "description": "PUT the file here with Content-Type text/csv and the Content-Length given, then POST start"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "text/csv"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "import",
+          "uploadUrl",
+          "contentType",
+          "expiresAt"
         ]
       }
     }

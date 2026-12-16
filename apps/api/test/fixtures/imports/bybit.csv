@@ -1,0 +1,3 @@
+Contracts,Closing Direction,Qty,Entry Price,Exit Price,Closed P&L,Exit Type,Trade Time(UTC+0)
+BTCUSDT,Sell,0.010,90000.0,91000.0,9.85,Trade,2026-12-05 12:00:00
+ETHUSDT,Buy,0.50,3000.00,3100.00,-50.30,Trade,2026-12-05 13:00:00

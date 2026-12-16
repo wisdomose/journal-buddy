@@ -435,6 +435,11 @@ export const trades = journalSchema.table(
     notes: text("notes"),
     source: dataSource("source").notNull().default("manual"),
     externalId: text("external_id"),
+    /**
+     * The CSV import that made the trade (PLAN.md §7). Undoing that import deletes its trades and
+     * clears their external ids, so the file can be imported again. Set null if the import row goes.
+     */
+    importId: uuid("import_id").references((): AnyPgColumn => importJobs.id, { onDelete: "set null" }),
     clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     search: searchVector(sql`coalesce("notes", '')`),
@@ -465,6 +470,9 @@ export const trades = journalSchema.table(
       .on(t.userId, t.status, t.openedAt.desc())
       .where(sql`${t.deletedAt} is null`),
     index("trades_search_idx").using("gin", t.search),
+    index("trades_import_idx")
+      .on(t.importId)
+      .where(sql`${t.importId} is not null`),
     check("trades_size_ck", sql`${t.size} > 0 and ${t.entryPrice} > 0`),
     check("trades_closed_ck", sql`${t.status} = 'open' or (${t.closedAt} is not null and ${t.exitPrice} is not null)`),
     check("trades_variant_needs_setup_ck", sql`${t.variantId} is null or ${t.setupId} is not null`),
@@ -677,6 +685,8 @@ export const userSettings = journalSchema.table(
     timezone: text("timezone").notNull().default("Africa/Lagos"),
     displayUnit: displayUnit("display_unit").notNull().default("r"),
     baseCurrency: currency("base_currency").notNull().default("USD"),
+    /** Whether last month's report is made on the 1st (the user's time zone) by the monthly job. */
+    monthlyReports: boolean("monthly_reports").notNull().default(true),
     ...audit,
   },
   (t) => [
@@ -701,6 +711,10 @@ export const reports = journalSchema.table(
   (t) => [
     syncIndex("reports_sync_idx", t),
     index("reports_user_period_idx").on(t.userId, t.periodStart.desc()),
+    // One monthly report per month from the job, however often it runs.
+    uniqueIndex("reports_auto_month_uq")
+      .on(t.userId, t.periodStart)
+      .where(sql`${t.auto}`),
     check("reports_period_ck", sql`${t.periodEnd} >= ${t.periodStart}`),
   ],
 );
@@ -736,16 +750,37 @@ export const importJobs = journalSchema.table(
       .notNull()
       .references(() => tradingAccounts.id, { onDelete: "cascade" }),
     objectKey: text("object_key").notNull(),
+    /** The built-in column mapping the file follows (mt4, mt5, ctrader, bybit, binance) or custom. */
+    preset: text("preset").notNull().default("custom"),
+    fileName: text("file_name"),
+    /** The size the upload was signed for. */
+    bytes: integer("bytes").notNull().default(0),
     mapping: jsonb("mapping").notNull(),
     status: runStatus("status").notNull().default("pending"),
+    /** Data rows read from the file. */
+    rows: integer("rows").notNull().default(0),
     imported: integer("imported").notNull().default(0),
+    /** Rows not imported: duplicates plus failed. */
     skipped: integer("skipped").notNull().default(0),
+    /** Rows whose external id the account already has. */
+    duplicates: integer("duplicates").notNull().default(0),
+    /** Rows that could not be read or were refused. */
+    failed: integer("failed").notNull().default(0),
+    /** Per row: {row, code, detail}; the first 500. */
+    errors: jsonb("errors").notNull().default(sql`'[]'::jsonb`),
     error: text("error"),
+    syncRunId: uuid("sync_run_id").references(() => syncRuns.id, { onDelete: "set null" }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Set by POST /imports/{id}/undo: the import's trades are deleted and their ids freed. */
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
     ...audit,
   },
   (t) => [
     syncIndex("import_jobs_sync_idx", t),
-    index("import_jobs_user_idx").on(t.userId, t.createdAt.desc())],
+    index("import_jobs_user_idx").on(t.userId, t.createdAt.desc()),
+    // The sweeps (PLAN.md §7): pending uploads left a day, runs stuck for half an hour.
+    index("import_jobs_status_idx").on(t.status, t.createdAt)],
 );
 
 // ── Sync and account deletion ────────────────────────────────────────────────────────────────────

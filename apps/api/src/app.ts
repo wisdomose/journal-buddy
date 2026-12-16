@@ -47,7 +47,34 @@ export function buildOpenApiDocument(app: NestFastifyApplication) {
     .addServer("https://journal.wisdomose.com")
     .addBearerAuth({ type: "http", scheme: "bearer", description: "Better Auth session token (set-auth-token header)" })
     .build();
-  return describeErrorsAndETags(SwaggerModule.createDocument(app, config, { extraModels: [ProblemDto] }));
+  return wholeNumbers(describeErrorsAndETags(SwaggerModule.createDocument(app, config, {
+        extraModels: [ProblemDto],
+        // tradesPut, reportsCsv: the generated Kotlin client's method names (unique: controller + method).
+        operationIdFactory: (controller: string, method: string) =>
+          `${controller.replace(/Controller$/, "").replace(/^./, (c) => c.toLowerCase())}${method.replace(/^./, (c) => c.toUpperCase())}`,
+      })));
+}
+
+/**
+ * Every JSON number this API sends or takes is whole (counts, versions, positions, sync numbers):
+ * decimals are strings (PLAN.md §2). TypeScript's `number` comes out of the decorators as `type:
+ * number`, which generated clients read as a decimal type; it is written as a 64-bit integer instead.
+ */
+function wholeNumbers(document: OpenAPIObject): OpenAPIObject {
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+    } else if (node && typeof node === "object") {
+      const schema = node as Record<string, unknown>;
+      if (schema.type === "number") {
+        schema.type = "integer";
+        schema.format ??= "int64";
+      }
+      for (const value of Object.values(schema)) visit(value);
+    }
+  };
+  visit(document);
+  return document;
 }
 
 const PROBLEM_JSON = "application/problem+json";

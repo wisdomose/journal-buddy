@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wisdomose.journalbuddy.R
-import com.wisdomose.journalbuddy.data.api.MeDto
+import com.wisdomose.journalbuddy.api.models.MeDto
 import com.wisdomose.journalbuddy.data.auth.AuthError
 import com.wisdomose.journalbuddy.data.auth.AuthRepository
 import com.wisdomose.journalbuddy.data.auth.AuthResult

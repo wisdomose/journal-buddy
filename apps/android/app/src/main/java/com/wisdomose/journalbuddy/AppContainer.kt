@@ -12,7 +12,7 @@ import com.wisdomose.journalbuddy.passkey.PasskeyManager
 class AppContainer(context: Context) {
     val session = SessionStore(context, TokenSealer(KeystoreKey::get))
     private val http = Http(BuildConfig.BASE_URL, session)
-    val auth = AuthRepository(http.betterAuth, http.journal, session)
+    val auth = AuthRepository(http.betterAuth, http.me, http.emailLinks, session)
     val passkeys = PasskeyManager(auth)
     val network = NetworkMonitor(context)
 }

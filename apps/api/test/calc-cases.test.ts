@@ -4,6 +4,12 @@ import type { Decimal } from "decimal.js";
 import { describe, expect, it } from "vitest";
 import {
   chooseRate,
+  cumulative,
+  rBin,
+  resultOf,
+  streaks,
+  summarize,
+  worstDip,
   effectiveRules,
   equity,
   type Exit,
@@ -108,6 +114,31 @@ const runners: Record<string, (input: any, expected: any) => void> = {
   },
   "effective-rules": (i, e) => {
     expect(effectiveRules(i.base, i.changes.map(toChange))).toEqual(e.rules.map(toEffective));
+  },
+  analytics: (i, e) => {
+    const trades = i.trades.map((t: any) => ({ realizedR: t.realized_r, netPnl: t.net_pnl, ...("money" in t ? { money: t.money } : {}), pips: t.pips }));
+    expect(trades.map(resultOf)).toEqual(e.results);
+    const s = summarize(trades);
+    expect([s.trades, s.wins, s.losses, s.breakeven, s.withR]).toEqual([e.trades, e.wins, e.losses, e.breakeven, e.with_r]);
+    expectDecimal(s.winRate, e.win_rate, "win_rate");
+    expectDecimal(s.netR, e.net_r, "net_r");
+    expectDecimal(s.avgR, e.avg_r, "avg_r");
+    expectDecimal(s.avgWinR, e.avg_win_r, "avg_win_r");
+    expectDecimal(s.avgLossR, e.avg_loss_r, "avg_loss_r");
+    expectDecimal(s.profitFactor, e.profit_factor, "profit_factor");
+    expectDecimal(s.netMoney, e.net_money, "net_money");
+    expectDecimal(s.expectancyMoney, e.expectancy_money, "expectancy_money");
+    expect(s.unconvertedTrades).toBe(e.unconverted_trades);
+    expectDecimal(s.netPips, e.net_pips, "net_pips");
+    expectDecimal(s.expectancyPips, e.expectancy_pips, "expectancy_pips");
+    const rs = trades.flatMap((t: any) => (t.realizedR == null ? [] : [t.realizedR]));
+    const cum = cumulative(rs);
+    expect(cum.length).toBe(e.cumulative_r.length);
+    cum.forEach((v, k) => expectDecimal(v, e.cumulative_r[k], `cumulative_r[${k}]`));
+    expectDecimal(worstDip(rs), e.worst_dip, "worst_dip");
+    const st = streaks(trades.map(resultOf));
+    expect({ longest_win: st.longestWin, longest_loss: st.longestLoss, current: st.current }).toEqual(e.streaks);
+    i.bins.forEach((b: any, k: number) => expectDecimal(rBin(b.r, b.width), e.bins[k], `bin[${k}]`));
   },
   "rule-breaks": (i, e) => {
     const result = ruleBreaks({

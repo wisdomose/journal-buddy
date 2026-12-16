@@ -77,6 +77,17 @@ export class ObjectStorage implements OnApplicationShutdown {
     return object.Body ? object.Body.transformToByteArray() : new Uint8Array();
   }
 
+  /** A whole object (CSV imports, which are capped in size); null when there is none. */
+  async read(key: string): Promise<Uint8Array | null> {
+    try {
+      const object = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return object.Body ? object.Body.transformToByteArray() : new Uint8Array();
+    } catch (error) {
+      if (error instanceof S3ServiceException && (error.name === "NoSuchKey" || error.$metadata.httpStatusCode === 404)) return null;
+      throw error;
+    }
+  }
+
   async delete(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }

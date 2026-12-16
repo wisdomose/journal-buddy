@@ -18,6 +18,7 @@ import {
   tradingAccounts,
 } from "../db/schema/index.js";
 import { ObjectStorage } from "../storage/object-storage.js";
+import { resultValue } from "./trade-filter.js";
 import type { ScreenshotDto, TradeDto, TradeSummaryDto } from "./trade.dto.js";
 import type { Tx } from "../db/client.js";
 
@@ -96,7 +97,8 @@ export class TradeReader {
 
     const byId = new Map(
       rows.map(({ trade: t, ...r }) => {
-        const realized = t.realizedR == null ? null : Number(t.realizedR);
+        const resultOf = t.realizedR ?? t.netPnl;
+        const sign = resultOf == null ? null : Math.sign(Number(resultOf));
         const dto: TradeDto = {
           id: t.id,
           version: t.version,
@@ -113,8 +115,8 @@ export class TradeReader {
           direction: t.direction,
           status: t.status,
           entryPrice: trimDecimal(t.entryPrice),
-          stopPrice: dec(t.stopPrice)!,
-          stopPriceInitial: dec(t.stopPriceInitial)!,
+          stopPrice: dec(t.stopPrice),
+          stopPriceInitial: dec(t.stopPriceInitial),
           targetPrice: dec(t.targetPrice),
           exitPrice: dec(t.exitPrice),
           size: trimDecimal(t.size),
@@ -125,6 +127,9 @@ export class TradeReader {
           commission: trimDecimal(t.commission),
           swapFunding: trimDecimal(t.swapFunding),
           leverage: dec(t.leverage),
+          source: t.source,
+          externalId: t.externalId,
+          brokerPnl: t.brokerPnl,
           fxRateUsed: dec(t.fxRateUsed),
           riskMode: t.riskMode,
           riskValue: dec(t.riskValue),
@@ -137,7 +142,7 @@ export class TradeReader {
             t.exitPrice == null ? null : resultPips({ direction: t.direction, entry: t.entryPrice, exit: t.exitPrice, pipSize: t.pipSize }).toFixed(1),
           grossPnl: t.grossPnl,
           netPnl: t.netPnl,
-          result: t.status !== "closed" || realized == null ? null : realized > 0 ? "win" : realized < 0 ? "loss" : "breakeven",
+          result: t.status !== "closed" || sign == null ? null : sign > 0 ? "win" : sign < 0 ? "loss" : "breakeven",
           ruleBreaks: t.ruleBreaks,
           ruleChecks: (checksBy.get(t.id) ?? []).map((c) => ({
             id: c.id,
@@ -173,13 +178,13 @@ export class TradeReader {
       .select({
         trades: sql<number>`count(*)::int`,
         closed: sql<number>`count(*) filter (where ${trades.status} = 'closed')::int`,
-        wins: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${trades.realizedR} > 0)::int`,
-        losses: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${trades.realizedR} < 0)::int`,
-        breakeven: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${trades.realizedR} = 0)::int`,
+        wins: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${resultValue()} > 0)::int`,
+        losses: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${resultValue()} < 0)::int`,
+        breakeven: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${resultValue()} = 0)::int`,
         avgR: sql<string | null>`round(avg(${trades.realizedR}) filter (where ${trades.status} = 'closed'), 2)::text`,
         netR: sql<string>`coalesce(sum(${trades.realizedR}) filter (where ${trades.status} = 'closed'), 0)::text`,
         ruleBroken: sql<number>`count(*) filter (where cardinality(${trades.ruleBreaks}) > 0)::int`,
-        winRate: sql<string | null>`round(100.0 * count(*) filter (where ${trades.status} = 'closed' and ${trades.realizedR} > 0) / nullif(count(*) filter (where ${trades.status} = 'closed'), 0), 1)::text`,
+        winRate: sql<string | null>`round(100.0 * count(*) filter (where ${trades.status} = 'closed' and ${resultValue()} > 0) / nullif(count(*) filter (where ${trades.status} = 'closed'), 0), 1)::text`,
       })
       .from(trades)
       .where(and(...where));

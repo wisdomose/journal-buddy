@@ -1,0 +1,4 @@
+id;when;closed;pair;side;qty;open;close;sl;fee;result
+c1;2026-12-08T09:00:00+01:00;2026-12-08T10:00:00+01:00;EUR/USD;long;1;1,10000;1,10100;1,09900;5,00;95,00
+c2;2026-12-08T11:00:00;2026-12-08T12:00:00;EURUSD;short;1;abc;1,1;;;
+c3;not a date;2026-12-08T12:00:00;EURUSD;short;1;1,1;1,09;;;

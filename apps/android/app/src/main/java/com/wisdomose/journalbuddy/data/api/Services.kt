@@ -8,8 +8,8 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 
 /**
- * Better Auth's routes under /api/auth, written by hand: they are not in our OpenAPI document. The
- * generated Kotlin client for /api/v1 replaces [JournalService] in M2.
+ * Better Auth's routes under /api/auth, written by hand: they are not in our OpenAPI document.
+ * /api/v1 is the generated client (the :api-client module, `pnpm clients`).
  */
 interface BetterAuthService {
     @POST("api/auth/sign-up/email") suspend fun signUp(@Body body: SignUpBody): Response<JsonObject>
@@ -28,12 +28,6 @@ interface BetterAuthService {
     @POST("api/auth/passkey/verify-authentication") suspend fun passkeyVerifyAuthentication(@Body body: PasskeyAuthenticationBody): Response<JsonObject>
 }
 
-/** /api/v1, by hand until the generated client (M2). */
-interface JournalService {
-    @GET("api/v1/me") suspend fun me(): Response<MeDto>
-    @POST("api/v1/auth/email-links/check") suspend fun checkEmailLink(@Body body: CheckEmailLinkBody): Response<EmailLinkStatusDto>
-}
-
 @Serializable data class SignUpBody(val name: String, val email: String, val password: String)
 @Serializable data class SignInBody(val email: String, val password: String)
 @Serializable data class EmailBody(val email: String)
@@ -43,10 +37,6 @@ interface JournalService {
 @Serializable data class ResetPasswordBody(val email: String, val otp: String, val password: String)
 @Serializable data class PasskeyRegistrationBody(val response: JsonObject, val name: String)
 @Serializable data class PasskeyAuthenticationBody(val response: JsonObject)
-@Serializable data class CheckEmailLinkBody(val kind: String, val email: String, val code: String)
-
-@Serializable data class MeDto(val id: String, val email: String, val name: String, val emailVerified: Boolean)
-@Serializable data class EmailLinkStatusDto(val status: String, val expiresAt: String? = null)
 
 /** Better Auth's error body: `{ "code": "INVALID_OTP", "message": "Invalid OTP" }`. */
 @Serializable data class BetterAuthErrorBody(val code: String? = null, val message: String? = null)

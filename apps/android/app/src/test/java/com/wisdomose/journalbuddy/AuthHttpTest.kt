@@ -39,7 +39,7 @@ class AuthHttpTest {
     @Before fun setUp() {
         server.start()
         val http = Http(server.url("/").toString(), session)
-        auth = AuthRepository(http.betterAuth, http.journal, session)
+        auth = AuthRepository(http.betterAuth, http.me, http.emailLinks, session)
     }
 
     @After fun tearDown() = server.close()
@@ -103,5 +103,12 @@ class AuthHttpTest {
         jar.saveFromResponse(url, listOfNotNull(Cookie.parse(url, "__Secure-better-auth-passkey=v; Path=/; Max-Age=300")))
         assertEquals(1, jar.loadForRequest("https://journal.wisdomose.com/api/auth/passkey/verify-authentication".toHttpUrl()).size)
         assertEquals(0, jar.loadForRequest("https://journal.wisdomose.com/api/v1/me".toHttpUrl()).size)
+    }
+
+    @Test fun `an email link status this build doesn't know reads as expired, not a crash`() = runBlocking {
+        server.enqueue(json(200, """{"status":"revoked"}"""))
+        val result = auth.checkLink(com.wisdomose.journalbuddy.links.EmailLinkKind.Reset, "you@example.com", "123456")
+        assertEquals(AuthResult.Ok(com.wisdomose.journalbuddy.data.auth.LinkStatus.Expired), result)
+        assertEquals("/api/v1/auth/email-links/check", server.takeRequest().url.encodedPath)
     }
 }

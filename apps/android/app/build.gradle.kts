@@ -83,6 +83,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(project(":api-client"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.activity.compose)

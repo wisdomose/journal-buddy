@@ -1,0 +1,3 @@
+Symbol,Margin Mode,Side,Open Time,Close Time,Entry Price,Average Closing Price,Closing PnL,Max Open Interest,Closed Volume
+BTCUSDT Perpetual,Cross,Long,2026-12-06 08:00:00,2026-12-06 09:00:00,90000,90500,4.90,0.01 BTC,0.01 BTC
+SOLUSDT Perpetual,Cross,Short,2026-12-06 10:00:00,--,200,0,0,1 SOL,0 SOL

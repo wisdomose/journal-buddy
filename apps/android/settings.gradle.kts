@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "journal-buddy"
-include(":app")
+include(":app", ":api-client")

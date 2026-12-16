@@ -1,13 +1,15 @@
 package com.wisdomose.journalbuddy.data.auth
 
+import com.wisdomose.journalbuddy.api.apis.AuthApi
+import com.wisdomose.journalbuddy.api.apis.MeApi
+import com.wisdomose.journalbuddy.api.models.CheckEmailLinkDto
+import com.wisdomose.journalbuddy.api.models.EmailLinkStatusDto
+import com.wisdomose.journalbuddy.api.models.MeDto
 import com.wisdomose.journalbuddy.data.api.BetterAuthErrorBody
 import com.wisdomose.journalbuddy.data.api.BetterAuthService
 import com.wisdomose.journalbuddy.data.api.CheckCodeBody
-import com.wisdomose.journalbuddy.data.api.CheckEmailLinkBody
 import com.wisdomose.journalbuddy.data.api.EmailBody
 import com.wisdomose.journalbuddy.data.api.JbJson
-import com.wisdomose.journalbuddy.data.api.JournalService
-import com.wisdomose.journalbuddy.data.api.MeDto
 import com.wisdomose.journalbuddy.data.api.PasskeyAuthenticationBody
 import com.wisdomose.journalbuddy.data.api.PasskeyRegistrationBody
 import com.wisdomose.journalbuddy.data.api.ResetPasswordBody
@@ -27,7 +29,8 @@ enum class LinkStatus { Valid, Expired, Used }
 /** Every sign-in call the app makes, against Better Auth (/api/auth) and /api/v1. */
 class AuthRepository(
     private val betterAuth: BetterAuthService,
-    private val journal: JournalService,
+    private val me: MeApi,
+    private val emailLinks: AuthApi,
     private val session: TokenStore,
 ) {
     suspend fun hasSession(): Boolean = session.token() != null
@@ -59,11 +62,13 @@ class AuthRepository(
         }
 
     suspend fun checkLink(kind: EmailLinkKind, email: String, code: String): AuthResult<LinkStatus> =
-        call { journal.checkEmailLink(CheckEmailLinkBody(kind.wire, email, code)) }.map {
+        call { emailLinks.emailLinkCheck(CheckEmailLinkDto(CheckEmailLinkDto.Kind.entries.first { it.value == kind.wire }, email, code)) }.map {
             when (it.status) {
-                "valid" -> LinkStatus.Valid
-                "used" -> LinkStatus.Used
-                else -> LinkStatus.Expired
+                EmailLinkStatusDto.Status.valid -> LinkStatus.Valid
+                EmailLinkStatusDto.Status.used -> LinkStatus.Used
+                EmailLinkStatusDto.Status.expired -> LinkStatus.Expired
+                // A status a newer API added: the link can't be used as it is, so offer a fresh one.
+                EmailLinkStatusDto.Status.unknown_default_open_api -> LinkStatus.Expired
             }
         }
 
@@ -73,7 +78,7 @@ class AuthRepository(
         EmailLinkKind.Reset -> requestReset(email)
     }
 
-    suspend fun me(): AuthResult<MeDto> = call { journal.me() }.map { it }
+    suspend fun me(): AuthResult<MeDto> = call { me.meMe() }.map { it }
 
     suspend fun signOut() {
         // Best effort: the token is forgotten on the phone either way.

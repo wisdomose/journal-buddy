@@ -6,6 +6,7 @@ import { trimDecimal } from "../common/decimal-text.js";
 import { DATABASE, type Database } from "../db/client.js";
 import { setupRules, setups, setupVariants, tradeRuleChecks, trades, variantRuleChanges } from "../db/schema/index.js";
 import type { Tx } from "../db/client.js";
+import { resultValue } from "../trades/trade-filter.js";
 import { effectiveRulesByVariant } from "./effective-rules.js";
 import type { LimitOverridesDto, LimitsDto, PlaybookStatsDto, RuleChangeInput, SetupDto, VariantDto } from "./playbook.dto.js";
 
@@ -95,9 +96,9 @@ export class PlaybookService {
           variantId: trades.variantId,
           closed: sql<number>`count(*) filter (where ${trades.status} = 'closed')::int`,
           open: sql<number>`count(*) filter (where ${trades.status} = 'open')::int`,
-          wins: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${trades.realizedR} > 0)::int`,
-          losses: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${trades.realizedR} < 0)::int`,
-          breakeven: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${trades.realizedR} = 0)::int`,
+          wins: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${resultValue()} > 0)::int`,
+          losses: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${resultValue()} < 0)::int`,
+          breakeven: sql<number>`count(*) filter (where ${trades.status} = 'closed' and ${resultValue()} = 0)::int`,
           sumR: sql<string>`coalesce(sum(${trades.realizedR}) filter (where ${trades.status} = 'closed'), 0)::text`,
           clean: sql<number>`count(*) filter (where ${trades.status} = 'closed' and cardinality(${trades.ruleBreaks}) = 0)::int`,
         })

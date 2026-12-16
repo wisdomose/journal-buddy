@@ -1,0 +1,200 @@
+{
+  "area": "analytics",
+  "description": "Results over closed trades, in time order: counts, win rate, average R, profit factor, expectancy, net in R / money / pips, worst dip, streaks and the R histogram bin. A trade with no stop has realized_r null: it counts in the trade count, money and pips, and its result comes from net_pnl. net_pnl is in the account currency (sign-stable, always known for a closed trade); money is the same converted into the base currency, null when no rate converts it (left out: money = net_pnl). Docs: PLAN.md §7 (analytics, Compare, reports).",
+  "platforms": ["api"],
+  "rounding": {
+    "intermediate": "28 significant digits, half-even, after every operation",
+    "result": "win if realized_r > 0, loss if < 0, breakeven if 0; when realized_r is null, the same by net_pnl (account currency), then by pips; so wins + losses + breakeven = trades",
+    "win_rate": "wins ÷ trades × 100, half-even to 1 decimal; null with no trades",
+    "avg_r": "Σ realized_r ÷ trades with R, half-even to 2 decimals (equals the expectancy in R); avg_win_r and avg_loss_r the same over winning / losing R",
+    "profit_factor": "Σ realized_r of wins ÷ |Σ realized_r of losses|, half-even to 2 decimals; null with no losing R",
+    "net_money": "Σ money over the trades whose money is known, half-even to 2 decimals; 0 with no trades; unconverted_trades counts the trades left out",
+    "expectancy_money": "net_money ÷ trades whose money is known, half-even to 2 decimals; null with none",
+    "unconverted_trades": 0,
+    "net_pips": "Σ pips, half-even to 1 decimal; expectancy_pips = Σ pips ÷ trades, the same",
+    "worst_dip": "the largest fall of the running Σ realized_r below its highest value so far, the start (0) included; 0 or negative",
+    "streaks": "longest run of wins, of losses; current = the run the last trade belongs to (breakeven ends a run)",
+    "bin": "width × floor(r ÷ width): the lower edge of the bin [k × width, (k + 1) × width) holding r, so every bin is the same width"
+  },
+  "cases": [
+    {
+      "name": "Wins, losses, a breakeven by R that lost money, and a win with no stop",
+      "input": {
+        "trades": [
+          { "realized_r": "2.60", "net_pnl": "312.00", "pips": "42.0" },
+          { "realized_r": "-1.00", "net_pnl": "-120.00", "pips": "-16.0" },
+          { "realized_r": "1.40", "net_pnl": "168.00", "pips": "22.5" },
+          { "realized_r": "0.00", "net_pnl": "-7.00", "pips": "0.0" },
+          { "realized_r": "-1.00", "net_pnl": "-120.00", "pips": "-16.0" },
+          { "realized_r": null, "net_pnl": "50.00", "pips": "10.0" }
+        ],
+        "bins": [
+          { "r": "-1.00", "width": "1" },
+          { "r": "0.40", "width": "1" },
+          { "r": "0.50", "width": "1" },
+          { "r": "1.50", "width": "1" },
+          { "r": "2.60", "width": "1" },
+          { "r": "-0.25", "width": "0.5" },
+          { "r": "0.75", "width": "0.5" },
+          { "r": "-0.74", "width": "0.5" }
+        ]
+      },
+      "expected": {
+        "results": ["win", "loss", "win", "breakeven", "loss", "win"],
+        "trades": 6,
+        "wins": 3,
+        "losses": 2,
+        "breakeven": 1,
+        "win_rate": "50.0",
+        "with_r": 5,
+        "net_r": "2.00",
+        "avg_r": "0.40",
+        "avg_win_r": "2.00",
+        "avg_loss_r": "-1.00",
+        "profit_factor": "2.00",
+        "net_money": "283.00",
+        "expectancy_money": "47.17",
+        "unconverted_trades": 0,
+        "net_pips": "42.5",
+        "expectancy_pips": "7.1",
+        "cumulative_r": ["2.60", "1.60", "3.00", "3.00", "2.00"],
+        "worst_dip": "-1.00",
+        "streaks": { "longest_win": 1, "longest_loss": 1, "current": { "result": "win", "length": 1 } },
+        "bins": ["-1", "0", "0", "1", "2", "-0.5", "0.5", "-1"]
+      }
+    },
+    {
+      "name": "No trades",
+      "input": { "trades": [], "bins": [] },
+      "expected": {
+        "results": [],
+        "trades": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "with_r": 0,
+        "net_r": "0",
+        "avg_r": null,
+        "avg_win_r": null,
+        "avg_loss_r": null,
+        "profit_factor": null,
+        "net_money": "0.00",
+        "expectancy_money": null,
+        "unconverted_trades": 0,
+        "net_pips": "0.0",
+        "expectancy_pips": null,
+        "cumulative_r": [],
+        "worst_dip": "0",
+        "streaks": { "longest_win": 0, "longest_loss": 0, "current": null },
+        "bins": []
+      }
+    },
+    {
+      "name": "Only wins: no profit factor, money expectancy rounds half-even",
+      "input": {
+        "trades": [
+          { "realized_r": "1.50", "net_pnl": "100.00", "pips": "15.0" },
+          { "realized_r": "0.50", "net_pnl": "33.33", "pips": "5.0" }
+        ],
+        "bins": []
+      },
+      "expected": {
+        "results": ["win", "win"],
+        "trades": 2,
+        "wins": 2,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": "100.0",
+        "with_r": 2,
+        "net_r": "2.00",
+        "avg_r": "1.00",
+        "avg_win_r": "1.00",
+        "avg_loss_r": null,
+        "profit_factor": null,
+        "net_money": "133.33",
+        "expectancy_money": "66.66",
+        "unconverted_trades": 0,
+        "net_pips": "20.0",
+        "expectancy_pips": "10.0",
+        "cumulative_r": ["1.50", "2.00"],
+        "worst_dip": "0",
+        "streaks": { "longest_win": 2, "longest_loss": 0, "current": { "result": "win", "length": 2 } },
+        "bins": []
+      }
+    },
+    {
+      "name": "Never above the start: the dip runs from 0; one trade's money unconverted is left out of the money only",
+      "input": {
+        "trades": [
+          { "realized_r": "-1.00", "net_pnl": "-100.00", "pips": "-10.0" },
+          { "realized_r": "-1.00", "net_pnl": "-100.00", "pips": "-10.0" },
+          { "realized_r": "-0.50", "net_pnl": "-50.00", "pips": "-5.0" },
+          { "realized_r": "2.00", "net_pnl": "200.00", "pips": "20.0" },
+          { "realized_r": "-1.00", "net_pnl": "-100.00", "pips": "-10.0" },
+          { "realized_r": "-1.00", "net_pnl": "-100.00", "pips": "-10.0" },
+          { "realized_r": "-1.00", "net_pnl": "-100.00", "pips": "-10.0" },
+          { "realized_r": "3.00", "net_pnl": "300.00", "money": null, "pips": "30.0" }
+        ],
+        "bins": []
+      },
+      "expected": {
+        "results": ["loss", "loss", "loss", "win", "loss", "loss", "loss", "win"],
+        "trades": 8,
+        "wins": 2,
+        "losses": 6,
+        "breakeven": 0,
+        "win_rate": "25.0",
+        "with_r": 8,
+        "net_r": "-0.50",
+        "avg_r": "-0.06",
+        "avg_win_r": "2.50",
+        "avg_loss_r": "-0.92",
+        "profit_factor": "0.91",
+        "net_money": "-350.00",
+        "expectancy_money": "-50.00",
+        "unconverted_trades": 1,
+        "net_pips": "-5.0",
+        "expectancy_pips": "-0.6",
+        "cumulative_r": ["-1.00", "-2.00", "-2.50", "-0.50", "-1.50", "-2.50", "-3.50", "-0.50"],
+        "worst_dip": "-3.50",
+        "streaks": { "longest_win": 1, "longest_loss": 3, "current": { "result": "win", "length": 1 } },
+        "bins": []
+      }
+    },
+    {
+      "name": "No R and no rate: the result is the account-currency net, the money leaves it out",
+      "input": {
+        "trades": [
+          { "realized_r": null, "net_pnl": "-20.00", "money": null, "pips": "-2.0" },
+          { "realized_r": null, "net_pnl": "0.00", "money": "0.00", "pips": "0.0" },
+          { "realized_r": "1.00", "net_pnl": "80.00", "money": "64.00", "pips": "8.0" }
+        ],
+        "bins": []
+      },
+      "expected": {
+        "results": ["loss", "breakeven", "win"],
+        "trades": 3,
+        "wins": 1,
+        "losses": 1,
+        "breakeven": 1,
+        "win_rate": "33.3",
+        "with_r": 1,
+        "net_r": "1.00",
+        "avg_r": "1.00",
+        "avg_win_r": "1.00",
+        "avg_loss_r": null,
+        "profit_factor": null,
+        "net_money": "64.00",
+        "expectancy_money": "32.00",
+        "unconverted_trades": 1,
+        "net_pips": "6.0",
+        "expectancy_pips": "2.0",
+        "cumulative_r": ["1.00"],
+        "worst_dip": "0",
+        "streaks": { "longest_win": 1, "longest_loss": 1, "current": { "result": "win", "length": 1 } },
+        "bins": []
+      }
+    }
+  ]
+}

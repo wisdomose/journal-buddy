@@ -18,6 +18,7 @@ import { isUniqueViolation } from "../common/pg-errors.js";
 import { userTransaction } from "../common/user-lock.js";
 import { DATABASE, type Database } from "../db/client.js";
 import {
+  dataSource,
   DECIMAL_COLUMNS,
   instruments,
   setups,
@@ -71,6 +72,19 @@ interface Specs {
   quoteCcy: string;
 }
 
+/** Where an imported trade came from (PLAN.md §7, CSV import). */
+export interface TradeOrigin {
+  source: (typeof dataSource.enumValues)[number];
+  externalId: string;
+  /** The broker's own net P&L for the trade, if the file has one. */
+  brokerPnl: string | null;
+  /** The import that made it (undo removes its trades); null for a trade not from an import job. */
+  importId: string | null;
+}
+
+/** PUT /trades' body, except that an imported trade may have no stop. */
+export type ImportTradeInput = Omit<PutTradeDto, "stopPrice"> & { stopPrice: string | null };
+
 /** Thrown inside the write when the stored rates don't resolve the pair: fetched outside it, then retried once. */
 class RatesMissing extends Error {
   constructor(
@@ -98,14 +112,32 @@ export class TradesService {
   ) {}
 
   async put(userId: string, id: string, body: PutTradeDto, ifMatch: number | null): Promise<{ created: boolean; trade: TradeDto }> {
+    const created = await this.save(userId, id, body, ifMatch, null);
+    const trade = await this.reader.loadOne(userId, id, await this.settings.timeZone(userId), this.db);
+    return { created, trade: trade! };
+  }
+
+  /**
+   * A trade from a CSV import (PLAN.md §7), through the same write as PUT /trades: every derived
+   * field, the exchange rate (fetched for old dates), rule breaks and sync numbers. It may have no
+   * stop (most broker exports carry none), and then has no risk or R; and no risk setting, since the
+   * export doesn't say what the size was worked out from. The broker's P&L, when given, is its net.
+   */
+  async importTrade(userId: string, id: string, body: ImportTradeInput, origin: TradeOrigin): Promise<void> {
+    await this.save(userId, id, body, null, origin);
+  }
+
+  private async save(userId: string, id: string, body: ImportTradeInput, ifMatch: number | null, origin: TradeOrigin | null): Promise<boolean> {
     // ── Shape checks that need more than one field ──
     if (body.variantId && !body.setupId) throw bad("variant_needs_setup", "A variant needs its setup");
     if ((body.riskMode == null) !== (body.riskValue == null)) throw bad("risk_incomplete", "Risk needs a mode and a value");
-    if (!body.setupId && body.riskMode == null) throw bad("risk_required", "Risk is required without a setup");
+    if (!body.setupId && body.riskMode == null && origin == null) throw bad("risk_required", "Risk is required without a setup");
     if (body.riskValue != null && dec(body.riskValue).lte(0)) throw bad("risk_not_positive", "Risk must be above 0");
     const entry = dec(body.entryPrice);
     if (entry.lte(0)) throw bad("bad_price", "Entry must be above 0");
-    if (dec(body.stopPrice).lte(0) || (body.targetPrice != null && dec(body.targetPrice).lte(0))) throw bad("bad_price", "Prices must be above 0");
+    if ((body.stopPrice != null && dec(body.stopPrice).lte(0)) || (body.targetPrice != null && dec(body.targetPrice).lte(0))) {
+      throw bad("bad_price", "Prices must be above 0");
+    }
     const size = dec(body.size);
     if (size.lte(0)) throw bad("bad_size", "Size must be above 0");
     const openedAt = new Date(body.openedAt);
@@ -123,27 +155,26 @@ export class TradesService {
       if ((c.setupRuleId == null) === (c.variantRuleChangeId == null)) throw bad("bad_rule_check", "A check names one rule");
     }
 
-    let created: boolean;
+    const input = { openedAt, exits, exited, size, entry };
     try {
-      created = await this.write(userId, id, body, ifMatch, { openedAt, exits, exited, size, entry }, false);
+      return await this.write(userId, id, body, ifMatch, input, false, origin);
     } catch (error) {
       if (!(error instanceof RatesMissing)) throw error;
       // Fetched outside the transaction (an HTTP call), then the whole write runs again.
       await this.fx.ensureRates(error.currencies, error.onDate);
-      created = await this.write(userId, id, body, ifMatch, { openedAt, exits, exited, size, entry }, true);
+      return this.write(userId, id, body, ifMatch, input, true, origin);
     }
-    const trade = await this.reader.loadOne(userId, id, await this.settings.timeZone(userId), this.db);
-    return { created, trade: trade! };
   }
 
   /** One write of the trade, under the user's lock; true when it created the trade. */
   private write(
     userId: string,
     id: string,
-    body: PutTradeDto,
+    body: ImportTradeInput,
     ifMatch: number | null,
     input: { openedAt: Date; exits: PutTradeDto["exits"]; exited: Decimal; size: Decimal; entry: Decimal },
     ratesEnsured: boolean,
+    origin: TradeOrigin | null,
   ): Promise<boolean> {
     const { openedAt, exits, exited, size, entry } = input;
     return userTransaction(this.db, userId, async (tx) => {
@@ -158,7 +189,8 @@ export class TradesService {
         if (ifMatch !== existing.version) throw versionConflict(await this.reader.loadOne(userId, id, timeZone, tx));
       }
       // R is measured against the first stop, so only that one can't sit at the entry (a stop moved to breakeven can).
-      if (entry.eq(existing?.stopPriceInitial ?? body.stopPrice)) throw bad("stop_at_entry", "Stop equals entry");
+      const firstStop = existing?.stopPriceInitial ?? body.stopPrice;
+      if (firstStop != null && entry.eq(firstStop)) throw bad("stop_at_entry", "Stop equals entry");
 
       // ── What the trade refers to, all the user's own (instruments: global or theirs) ──
       const [account] = await tx
@@ -218,18 +250,20 @@ export class TradesService {
       }
 
       // ── Derived fields, all from the calculation module ──
-      const stopInitial = existing?.stopPriceInitial ?? body.stopPrice;
+      // An imported trade may have no stop: then it has no risk and no R, only P&L.
+      const stopInitial = firstStop;
       const contractSize = specs.contractSize;
       const closed = exits.length > 0 && exited.eq(size);
       const avg = averageExit(exits);
       const closedAt = closed ? new Date(exits[exits.length - 1]!.at) : null;
-      const r = closed ? realizedR({ direction: body.direction, entry: body.entryPrice, stopInitial, exits }) : null;
+      const r = closed && stopInitial != null ? realizedR({ direction: body.direction, entry: body.entryPrice, stopInitial, exits }) : null;
       const gross = closed ? grossPnl({ direction: body.direction, entry: body.entryPrice, exits, contractSize, rate: fxRate }) : null;
       const commission = body.commission ?? "0";
       const swapFunding = body.swapFunding ?? "0";
-      const risk = riskAmount({ entry: body.entryPrice, stop: stopInitial, size: body.size, contractSize, rate: fxRate });
-      const planned = plannedR({ direction: body.direction, entry: body.entryPrice, stopInitial, target: body.targetPrice ?? null });
-      const net = gross == null ? null : netPnl({ grossPnl: gross, commission, swapFunding, brokerPnl: existing?.brokerPnl ?? null });
+      const risk = stopInitial == null ? null : riskAmount({ entry: body.entryPrice, stop: stopInitial, size: body.size, contractSize, rate: fxRate });
+      const planned = stopInitial == null ? null : plannedR({ direction: body.direction, entry: body.entryPrice, stopInitial, target: body.targetPrice ?? null });
+      const brokerPnl = origin?.brokerPnl ?? existing?.brokerPnl ?? null;
+      const net = gross == null ? null : netPnl({ grossPnl: gross, commission, swapFunding, brokerPnl });
       inRange({
         riskAmount: { value: risk, column: "money" },
         plannedR: { value: planned, column: "r" },
@@ -266,7 +300,7 @@ export class TradesService {
         session: sessionAt(openedAt),
         riskMode: body.riskMode ?? null,
         riskValue: body.riskValue ?? null,
-        riskAmount: risk.toFixed(2),
+        riskAmount: risk?.toFixed(2) ?? null,
         plannedR: planned?.toFixed(2) ?? null,
         realizedR: r?.toFixed(2) ?? null,
         grossPnl: gross?.toFixed(2) ?? null,
@@ -278,7 +312,11 @@ export class TradesService {
       if (existing) {
         await tx.update(trades).set({ ...values, version: sql`${trades.version} + 1` }).where(eq(trades.id, id));
       } else {
-        await tx.insert(trades).values({ id, ...values });
+        await tx.insert(trades).values({
+          id,
+          ...values,
+          ...(origin ? { source: origin.source, externalId: origin.externalId, brokerPnl: origin.brokerPnl, importId: origin.importId } : {}),
+        });
       }
 
       // ── Exits: the full set. An id this trade doesn't have yet is a new row, and an id some other
@@ -376,7 +414,7 @@ export class TradesService {
     userId: string,
     tradeId: string,
     existing: TradeRow | null,
-    body: PutTradeDto,
+    body: ImportTradeInput,
     exits: PutTradeDto["exits"],
     oldExitIds: Set<string>,
     closed: boolean,
@@ -387,7 +425,7 @@ export class TradesService {
     const at = new Date(body.clientUpdatedAt);
     if (!existing) {
       events.push({ userId, tradeId, at: new Date(body.openedAt), kind: "opened", data: { entryPrice: body.entryPrice, stopPrice: body.stopPrice, size: body.size } });
-    } else if (existing.stopPrice != null && !sameDecimal(existing.stopPrice, body.stopPrice)) {
+    } else if (existing.stopPrice != null && body.stopPrice != null && !sameDecimal(existing.stopPrice, body.stopPrice)) {
       events.push({ userId, tradeId, at, kind: "stop_moved", data: { from: dec(existing.stopPrice).toString(), to: dec(body.stopPrice).toString() } });
     }
     const newExits = exits.filter((e) => !oldExitIds.has(e.id));

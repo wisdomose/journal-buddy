@@ -13,6 +13,12 @@ export const TRADE_RESULTS = ["win", "loss", "breakeven", "open"] as const;
 export type TradeResult = (typeof TRADE_RESULTS)[number];
 
 /**
+ * What decides a closed trade's result: its realized R, or its net P&L when it has no R (an imported
+ * trade with no stop loss). Win above 0, loss below, breakeven at 0.
+ */
+export const resultValue = () => sql`coalesce(${trades.realizedR}, ${trades.netPnl})`;
+
+/**
  * What a folder saves (folders.filter) and what GET /trades filters by. Lists combine with AND
  * between fields and OR within one.
  */
@@ -29,7 +35,7 @@ export class TradeFilterDto {
   @ArrayMaxSize(100)
   @IsUUID("all", { each: true })
   tagIds?: string[];
-  @ApiPropertyOptional({ enum: TRADE_RESULTS, description: "By realized R: win > 0, loss < 0, breakeven = 0; open: not closed yet" })
+  @ApiPropertyOptional({ enum: TRADE_RESULTS, description: "By realized R (net P&L for a trade without a stop): win > 0, loss < 0, breakeven = 0; open: not closed yet" })
   @IsOptional()
   @IsIn(TRADE_RESULTS)
   result?: TradeResult;
@@ -70,9 +76,9 @@ export function tradeFilterSql(userId: string, f: TradeFilterDto & { from?: stri
     where.push(sql`exists (select 1 from ${tradeTags} where ${tradeTags.tradeId} = ${trades.id} and ${inArray(tradeTags.tagId, f.tagIds)})`);
   }
   switch (f.result) {
-    case "win": where.push(and(eq(trades.status, "closed"), sql`${trades.realizedR} > 0`)!); break;
-    case "loss": where.push(and(eq(trades.status, "closed"), sql`${trades.realizedR} < 0`)!); break;
-    case "breakeven": where.push(and(eq(trades.status, "closed"), sql`${trades.realizedR} = 0`)!); break;
+    case "win": where.push(and(eq(trades.status, "closed"), sql`${resultValue()} > 0`)!); break;
+    case "loss": where.push(and(eq(trades.status, "closed"), sql`${resultValue()} < 0`)!); break;
+    case "breakeven": where.push(and(eq(trades.status, "closed"), sql`${resultValue()} = 0`)!); break;
     case "open": where.push(eq(trades.status, "open")); break;
   }
   if (f.ruleBroken === true) where.push(sql`cardinality(${trades.ruleBreaks}) > 0`);

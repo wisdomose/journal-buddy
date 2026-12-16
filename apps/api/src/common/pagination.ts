@@ -30,7 +30,7 @@ export function encodeCursor(key: readonly (string | number)[]): string {
 }
 
 /** What one element of a cursor must be: checked before it reaches SQL, so a tampered cursor is a 400, not a 500. */
-export type CursorPart = "uuid" | "timestamp" | "int" | readonly string[];
+export type CursorPart = "uuid" | "timestamp" | "date" | "int" | readonly string[];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
@@ -38,6 +38,7 @@ const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 function partOk(value: unknown, part: CursorPart): boolean {
   if (part === "uuid") return typeof value === "string" && UUID_RE.test(value);
   if (part === "timestamp") return typeof value === "string" && ISO_RE.test(value) && Number.isFinite(Date.parse(value));
+  if (part === "date") return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
   if (part === "int") return typeof value === "number" && Number.isSafeInteger(value) && Math.abs(value) <= 2_147_483_647;
   return typeof value === "string" && part.includes(value);
 }

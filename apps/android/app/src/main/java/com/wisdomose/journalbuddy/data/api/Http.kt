@@ -1,5 +1,7 @@
 package com.wisdomose.journalbuddy.data.api
 
+import com.wisdomose.journalbuddy.api.apis.AuthApi
+import com.wisdomose.journalbuddy.api.apis.MeApi
 import com.wisdomose.journalbuddy.data.session.SessionGate
 import kotlinx.serialization.json.Json
 import okhttp3.Cookie
@@ -89,5 +91,7 @@ class Http(baseUrl: String, session: SessionGate) {
         .build()
 
     val betterAuth: BetterAuthService = retrofit.create(BetterAuthService::class.java)
-    val journal: JournalService = retrofit.create(JournalService::class.java)
+    // /api/v1: the generated client's interfaces, one per tag.
+    val me: MeApi = retrofit.create(MeApi::class.java)
+    val emailLinks: AuthApi = retrofit.create(AuthApi::class.java)
 }

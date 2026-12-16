@@ -15,8 +15,7 @@ product. It shares nothing with any other product.
 | Android app | Kotlin + Jetpack Compose, fully native | The only client in v1. Every flow, including sign-in, password reset and reports, lives in the app |
 | API | TypeScript: NestJS on the Fastify adapter | The only owner of journal data and the final authority on all calculations |
 
-**Not in v1:** a website (desktop or mobile web) and iOS. The desktop and mobile-web frames stay in the design
-file for later and are not built now.
+**Not being built:** a website (desktop or mobile web) and iOS. The `Journal — …`, `Overlay — …`, `Popover — …`, `Dialog — …` and `Web mobile — …` frames in the design file are not built.
 
 The designs are in `design/trading-journal.pen`, which opens in Lemon. The canvas is split into labelled
 sections. Prototype links connect the screens, menus and sheets (preview with Ctrl+Enter).
@@ -36,8 +35,6 @@ sections. Prototype links connect the screens, menus and sheets (preview with Ct
   - Session ended, Account & security, Sign out · Unsynced trades, Delete account · Confirm
 - **Emails:** `Email — Verify your email`, `Email — Reset your password`
 
-**Kept for later, not built in v1:** every `Journal — …`, `Overlay — …`, `Popover — …`, `Dialog — …` and
-`Web mobile — …` frame.
 
 All data in the designs is placeholder (names, balances, the selected time zone, session hours).
 Where a design disagrees with this plan, this plan wins; §15 lists the design changes still to come.
@@ -230,7 +227,7 @@ All ids are UUIDv7 (`uuid` package on the API; the app generates its own for any
 | `setup_variants` | setup_id, key (`A`, `B`, `C`…), name, parent_variant_id, status (`main`/`testing`/`retired`), decide_after_trades (default 20), optional risk-limit overrides (same five columns, null = use the setup's). Every setup has exactly one `main` variant, created with the setup as "A · Base" |
 | `variant_rule_changes` | variant_id, setup_rule_id (null for an added rule), action (`replace`/`add`/`remove`), kind, text, position. An added rule needs kind, text and position; a replacement needs text, and keeps the Base rule's kind and position unless it sets them. A variant's effective rules = Base rules with these changes applied |
 | `comparisons` | name, items jsonb (2–4 of `{setup_id, variant_id or null for all variants}`), period_from, period_to (saved Compare views) |
-| `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price (now), stop_price_initial (the first stop set; R is measured against it), target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_mode, risk_value, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, broker_pnl (imports), notes, source, external_id (unique per account when set), client_updated_at, deleted_at |
+| `trades` | account_id, instrument_id, setup_id, variant_id (defaults to the setup's main variant), direction, entry_price, stop_price (now), stop_price_initial (the first stop set; R is measured against it), target_price, exit_price, size, opened_at, closed_at, status (`open`/`closed`), commission, swap_funding, leverage, fx_rate_used, session, risk_mode, risk_value, risk_amount, planned_r, realized_r, gross_pnl, net_pnl, broker_pnl (imports), notes, source, external_id (unique per account when set), import_id (the CSV import that made it), client_updated_at, deleted_at |
 | `trade_exits` | trade_id, price, size, at (partial exits) |
 | `trade_rule_checks` | trade_id, then exactly one of setup_rule_id (a Base rule as it is) or variant_rule_change_id (a rule the variant added or replaced): the **effective** rule checked. rule_kind and rule_text are snapshots; followed bool |
 | `tags` | kind (`mood`/`mistake`), name, position |
@@ -239,10 +236,10 @@ All ids are UUIDv7 (`uuid` package on the API; the app generates its own for any
 | `trade_events` | trade_id, at, kind (`opened`/`stop_moved`/`partial`/`closed`/`note`), data jsonb |
 | `daily_reviews` | date, plan_bias, plan_news, plan_limits, went_well, went_wrong, do_differently, sleep, focus, patience (1–5), reviewed_at |
 | `folders` | name, filter jsonb (account_ids, sessions, setup_ids, instrument_ids, tag_ids, result), position |
-| `user_settings` | keyed by user_id: timezone (IANA name, default `Africa/Lagos`), display_unit (`r`/`money`/`pips`), base_currency |
+| `user_settings` | keyed by user_id: timezone (IANA name, default `Africa/Lagos`), display_unit (`r`/`money`/`pips`), base_currency, monthly_reports (default true) |
 | `reports` | name, period_start, period_end, account_ids, include jsonb, snapshot jsonb, auto bool |
 | `sync_runs` | account_id, started_at, finished_at, status, imported, skipped, error (for CSV import now, brokers later) |
-| `import_jobs` | account_id, file object key, mapping jsonb, status, counts |
+| `import_jobs` | account_id, file object key, preset, file name, bytes, mapping jsonb, status, counts (rows, imported, duplicates, failed, skipped), row errors jsonb, error, sync_run_id, started/finished, undone_at |
 
 Session hours are not stored: they are built into the calculation module (§5).
 
@@ -311,9 +308,9 @@ Session hours are not stored: they are built into the calculation module (§5).
 - **Calendar:** `GET /calendar?month=`
 - **Search:** `GET /search?q=`, which searches trades, notes and reviews (Postgres full-text)
 - **Reports:** `GET/POST /reports`, `GET /reports/{id}` (the report's data), `GET /reports/{id}/export.csv`. The PDF is made on the phone (§8)
-- **CSV import:** `POST /imports` (upload URL plus column mapping), `GET /imports/{id}`
+- **CSV import:** `POST /imports` (upload URL plus column mapping), `GET /imports/{id}`, `POST /imports/{id}/undo`
 - **Health:** `GET /healthz`
-- **Added at M2:** `GET /sync?since=` (§9), `GET /accounts/{id}`, `DELETE /me` (§4), `POST /setups/{id}/rules/reorder`, `POST /tags/reorder`, `POST /folders/reorder`, `GET /folders/{id}`.
+- **Added at M2:** `GET /sync?since=` (§9), `GET /accounts/{id}`, `DELETE /me` (§4), `POST /setups/{id}/rules/reorder`, `POST /tags/reorder`, `POST /folders/reorder`, `GET /folders/{id}`, `GET /dashboard`, `DELETE /reports/{id}`, `POST /imports/{id}/start`. `GET /analytics/breakdown` also takes `by=variant|direction`.
 
 **Settled at M2 (what the endpoints do)**
 
@@ -341,15 +338,36 @@ Session hours are not stored: they are built into the calculation module (§5).
 - Jobs: queue `screenshots` runs daily at 03:17 UTC and removes rows still `pending` after 24 hours, with their objects. Queue `account-deletion` serves `DELETE /me`.
 - R2: `R2_ENDPOINT` (optional) overrides the S3 endpoint, which defaults to `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`. Tests use an S3-compatible server (`adobe/s3mock`).
 
+**Dashboard, analytics, Compare, calendar, search, reports and imports (settled at M2)**
+
+- **Common to all of them:** the filters are `accountId`, `setupId`, `variantId`, `instrumentId`, `session` (repeat or comma-separate), `from`/`to` and `folderId`, as on `GET /trades`. A period is trading days on the user's clock and takes the trades *opened* in it, as `GET /trades` and reviews do; weekdays and hours are the user's too. Results come in all three units, `{r, money, pips}`, with `units {displayUnit, currency}`, and the app shows the one the user picked. Money is in the user's base currency: each trade's net P&L × the stored rate from its account currency on its closing date (UTC). A missing rate is fetched once per request (`ensureRates`); a trade still without one is left out of every money total and curve (never guessed), and each amount says how many it left out (`unconvertedTrades`); R and pips still count it. Win rate counts every closed trade; the R figures count trades with R. A trade's result is the sign of its realized R, else of its net P&L in its account's own currency (an imported trade without a stop; converting can't change the sign, and it is always known), else of its pips, so wins + losses + breakeven = trades. The formulas are `calc/analytics.ts`, with cases in `spec/calc-cases/analytics.json`: profit factor is in R (null with no losing R; in Compare such an item with winning R is the best), expectancy is the average per closed trade, worst dip is the deepest fall of the running R below its high (the start counts as 0), and a breakeven ends a streak.
+- `GET /dashboard?period=week|month&date=` (+ `accountId`): the period's summary, the equity curve from the 1st of the month the period starts in to the period's end (as the design draws it; a week across two months starts at the earlier 1st), the latest five trades, what needs attention (closed trades missing notes or a screenshot; days with trades and no review marked done), results per setup, the trade count and the last finished import or sync.
+- `GET /analytics/summary`, `/breakdown?by=session|setup|variant|instrument|weekday|hour|direction` (sessions, weekdays 1–7 and hours 0–23 are always all listed, empty ones too; the others by net R), `/distribution?width=0.25|0.5|1` (each bin `[k × width, (k + 1) × width)`, named by its lower edge, k = floor(R ÷ width), so all bins are the same width; empty bins between included) and `/mistakes` (mistake tags, each rule-break kind, and each checklist rule not followed, with what their trades made, costliest first).
+- `GET /calendar?month=YYYY-MM`: Monday to Sunday weeks around the month, each day with its trades, wins, losses, net, result, rule breaks and review state. A day's result (its colour) is the sign of its net R when every closed trade that day has R; when one has none (an import without a stop), R can't be summed, so it is the sign of the day's net money, the figure shown; and null when that money leaves a trade out (no rate) or nothing closed; week totals over all seven days; month totals over the month's own days. `from`/`to` are refused (the month is the period).
+- `GET /compare`: as above. A `setup:` item is the whole setup, a `variant:` item one variant; each id must be the user's (404). `best` names the best item(s) per metric. Findings: for average R, worst dip, win rate and rules followed, the leader against the runner-up when it is strictly ahead; a testing variant short of its decide-after count; an item with no trades. Each finding has a `kind` and its values, so the app can word it itself; `text` is the English line. Rule differences pair the two variants' checklists by the Base rule each line is or replaces; added rules pair by kind and wording. Saved comparisons store `{setupId, variantId}` items and an optional period.
+- `GET /search?q=&limit=`: every word must match, each as a prefix (`to_tsquery('english', 'word:*')`), against trade notes, the symbol (also by plain prefix), setup and variant names, and tag names; then reviews (all six fields) and tags. Ranked by `ts_rank` plus weight for a symbol, setup or tag hit; snippets from `ts_headline`.
+- **Reports:** `POST /reports {name, periodStart, periodEnd, accountIds?, include?}` stores a snapshot of the numbers as they are then (summary, breakdowns by session, setup and instrument, mistakes, days, trades), so a report doesn't change when trades do. The snapshot is bounded whatever the period: the equity curve is thinned to 500 points, and the trade list holds the latest 1,000 with the fields the report shows (`tradesTotal` counts them all). `include` leaves sections out of the snapshot. `GET /reports/{id}/export.csv` is the report's trades still live, read now (the period's trades in its accounts that existed when the report was made, by `created_at`): every stored field, numbers exactly as stored (money unrounded beyond its column), a UTF-8 byte order mark first (so Excel reads it as UTF-8), RFC 4180 quoting, CRLF, and a text cell starting with `= + - @` prefixed with `'` (spreadsheet formula injection).
+- **Monthly reports:** `user_settings.monthly_reports` (default on, in `GET/PUT /settings` as `monthlyReports`). Queue `reports` runs hourly (:07 UTC) and makes, for every user with it on, last month's report on their own clock, named "November 2026", unless one exists or the month had no trades. So it appears in the first hour of the 1st where the user is, and a missed run is made up by the next. A unique index on (user, period start) for automatic reports stops duplicates.
+- **CSV import:** `POST /imports {accountId, preset, mapping?, bytes, fileName?}` answers the import and a presigned PUT (`text/csv`, size signed, ≤ 10 MB, 10 minutes, key `users/<id>/imports/<importId>.csv`). The app uploads, then calls `POST /imports/{id}/start`, which checks the upload and queues the job (the import id is the job id, so starting twice is harmless). `GET /imports/{id}` gives the status, `rows`, `imported`, `duplicates`, `failed`, the first 500 row errors `{row (file line), code, detail}` (a quoted cell is cut to 200 characters) and a whole-file `error`. Each import writes a `sync_runs` row. The file is deleted when the job ends.
+  - **Runs that stop (settled at M2 review):** the job tries three times (30 s, then 60 s apart). A run is safe to repeat: one that finds its import already `running` resumes it, and the trades an earlier try wrote are found by their external ids and counted as imported, not duplicates (each trade records its `import_id`). After the last try an import that had started is marked failed ("Import stopped"); one that never started stays `pending`, and `start` removes the dead job before queuing a new one. Queue `imports-sweep` runs every 15 minutes: it marks failed any import `running` for over 30 minutes with no live job, and removes imports still `pending` after 24 hours, with their files.
+  - **Undo (settled at M2 review):** `POST /imports/{id}/undo` (409 `import_not_finished` while pending or running) soft-deletes the trades the import made, clears their external ids so the same file can be imported again (with another time zone, say), recomputes the account's rule breaks and sets `undoneAt`. Trades the user had already deleted one by one keep their ids, so they stay out of later imports as before. Doing it twice changes nothing.
+  - Presets `mt4`, `mt5`, `ctrader`, `bybit`, `binance` are column mappings for those exports (MT4/MT5 history report saved as CSV, cTrader History, Bybit derivatives Closed P&L, Binance Futures Position History); `custom` sends its own. A mapping is `{columns: field → header ("Price#2" for a repeated header, "*" as a wildcard, at most 3 per pattern, matched left to right without regular expressions; "a|b" for either header), timeZone (the file's clock), dateFormat, directionOf (opening/closing side), feesPaidAre, pnlIncludesFees, decimalComma, sizeIn, symbols (file → journal)}`; a request's fields override the preset's.
+  - **The file's clock (settled at M2 review):** an IANA zone, or `broker:new-york-close`, the usual MetaTrader server clock: New York time + 7 hours, so UTC+2, and UTC+3 while the US is on summer time (it follows the US dates, not Europe's). MT4 and MT5 imports must say which (400 `timezone_required`): their exports carry the broker's server time and no zone. The others default to UTC (Bybit's header says UTC+0; Binance's and cTrader's are unconfirmed).
+  - **Numbers (settled at M2 review):** separators are strict, so a misread file fails rather than importing wrong numbers. Without decimal commas a comma is only a thousands separator (`1,234,567.5`); with them a dot is only one (`1.234.567,5`); any other number with a comma is a row error `bad_number`. `decimalComma` left out is worked out: a semicolon-separated file whose number cells read like `1,10` has them. Each row is then checked against its instrument: prices with at most the instrument's precision + 2 decimals and within a factor of 20 of a reference (the user's latest trade of the instrument, else, for a currency pair, the stored rate on the file's last day), else `implausible_price`; and a size that is a whole number of the instrument's size steps, else `bad_size`. `sizeIn` says what the size counts: `lots`, `units` (divided by the contract size) or `auto` (a cell's own "Lots" or asset suffix says; a plain number of 1,000 or more on a contract of 1,000 or more is units, else lots). A broker id over 128 characters is a row error `bad_external_id`.
+  - **Preset sources (M2 review):** Binance's own FAQ names the Position History fields (Symbol, Margin Mode, Side, Open Time, Close Time, Entry Price, Average Closing Price, Closing PnL, Max Open Interest, Closed Volume) but not the export's headers, units or whether Closing PnL is after fees. Bybit's old Closed P&L export headers (Contracts, Closing Direction, Qty, Entry Price, Exit Price, Closed P&L, Exit Type, Trade Time(UTC+0); no open time) are confirmed only by a third party (Cryptact), and the Unified Trading Account export may differ. cTrader's History columns are confirmed by cTrader's own import error and a third party (ID, Order ID, Symbol, Opening/Closing Direction, Opening/Closing Time, Entry/Closing Price, Closing Quantity, …, Swap, Commissions, Gross, Net), but not whether Net carries the currency in brackets or whether quantity is lots or units, so the preset accepts both. MetaTrader's history report is HTML or Excel, not CSV; the MT4/MT5 columns are as the terminal's report shows them, saved as CSV by the user. **Each preset needs a real file from the owner** to confirm it; until then the fixtures in `apps/api/test/fixtures/imports` are hand-written. The header row is found within the first 30 lines; the delimiter is the commonest of comma, semicolon and tab there. Rows that aren't buy/sell (balance, deposits, pending orders) are skipped and not counted. Symbols lose separators and suffixes (`eur/usd.pro` → `EURUSD`), then the user's own instrument wins over the global one.
+  - Each row becomes a trade through the same write as `PUT /trades` (derived fields, rate with `ensureRates` for old dates, rule breaks, sync numbers), with one exit at the close, `source` the preset (`csv` for custom), no setup and no risk setting. The broker's P&L, when the file has one, is the trade's net (MT: profit + commission + swap + taxes). The file's stop is the *last* stop, so it is used only when it is still on the losing side of the entry; otherwise, and when there is none (most exports), the trade has no stop, no risk and no R. That is the one way a trade gets no stop: `PUT /trades` still requires it, and `TradeDto.stopPrice` is nullable for this case. Without an open time (Bybit) the close time is used.
+  - Duplicates are found by `external_id` per account, deleted trades included, so a trade deleted in the journal isn't brought back. Without an id column (Bybit, Binance) the id is a hash of symbol, side, times, prices and size; rows alike in all of them are told apart by their order in the file (`…:2` for the second), so true duplicate fills both import and importing the file again finds both. Rows with an unknown instrument, a bad number or date, an open position or a refused trade are listed and the rest import.
+- OpenAPI: every JSON number is whole, so the document writes them `integer`/`int64`; operation ids are controller + method (`tradesPut`), which the Kotlin client uses as method names.
+
 **Outside `/api/v1`:** `/api/auth/*` (Better Auth), `/.well-known/assetlinks.json`, `/auth/verify` and `/auth/reset` (browser fallback pages for email links).
 
 **Background jobs (BullMQ on Redis)**
 
 - Daily FX rates fetch at 22:30 UTC (built at M1): a BullMQ job scheduler on queue `fx-rates`. It asks Frankfurter's `/v2/rates?base=EUR&quotes=…&from=…&to=…` for every currency an instrument quotes in, an account or setting uses, plus USD, GBP, JPY, CHF, CAD, AUD and NZD (USDT counts as USD; codes Frankfurter doesn't know are skipped). Planned per currency: a currency with no row on or before 30 days ago (the first run, or a currency newly needed by an account, setting or instrument) is fetched from 30 days ago; the rest are re-fetched from 3 days before their own latest stored date (at most a year back), because blended rates can still shift. Currencies with the same range share one request. Rows are upserted, so a run can repeat safely. Five tries, 1, 2, 4 and 8 minutes apart.
   - `FxRatesService.ensureRates(currencies, fromDate)` fetches on demand what is missing before a currency's first stored row (all of it, up to today, for a currency with none), a year per request: for CSV imports of old trades (M2). `chooseStoredRate(from, to, on)` is the server's rate for a trade, `chooseRate` over the stored rows.
-- Monthly auto-report on the 1st
+- Monthly auto-report on the 1st (queue `reports`, hourly, see above)
 - Remove screenshot objects still `pending` after 24 hours
-- CSV import processing
+- CSV import processing (queue `imports`, one at a time, three tries); `imports-sweep` every 15 minutes (stuck runs failed, imports never started removed after 24 hours)
 - Account deletion (from the app): remove rows and R2 objects
 - Later: broker sync
 
@@ -360,7 +378,7 @@ Session hours are not stored: they are built into the calculation module (§5).
 - **Accounts:** each account shows its equity, and lets the user record deposits and withdrawals and edit the starting balance (design to come, §15).
 - **Reports as PDF:** the report screen is laid out for printing and saved through Android's print framework (`PrintManager`, "Save as PDF"). No server-side PDF.
 - **Calculations:** previews use the app's copy of the preview formulas (§5).
-- **Generated API client:** Kotlin, from `openapi/openapi.json` via openapi-generator.
+- **Generated API client:** Kotlin, from `openapi/openapi.json` via openapi-generator 7.28.0 (`kotlin`, `jvm-retrofit2`, kotlinx.serialization, coroutines; `pnpm clients`, config `openapi/kotlin-client.yaml`, version pinned in `openapitools.json`). Only the API interfaces, the models and `CollectionFormats.kt` are generated, into the `:api-client` Android library module (`apps/android/api-client/src/main/kotlin`, package `com.wisdomose.journalbuddy.api`), committed. Its own module so regeneration replaces that tree and nothing else, and it compiles once while the app changes. The app builds its own Retrofit (`data/api/Http.kt`) and calls `retrofit.create(MeApi::class.java)` etc. Ids and dates are `String`, decimals `String`, whole numbers `Long`. The module's consumer R8 rule keeps the models' serializers.
 - **Text:** all strings in Android string resources.
 
 ## 9. Offline (Android)
@@ -390,8 +408,8 @@ Session hours are not stored: they are built into the calculation module (§5).
 ## 10. Code generation
 
 - The API emits `openapi/openapi.json` from @nestjs/swagger (a script, run in CI too).
-- The Kotlin client is regenerated from it with openapi-generator.
-- CI fails if `openapi.json` or the generated client differs from what the code produces.
+- The Kotlin client is regenerated from it with openapi-generator (`pnpm clients`, §8).
+- CI fails if `openapi.json` or the generated client differs from what the code produces (the API workflow, which installs Java for the generator).
 
 ## 11. Deployment (Coolify)
 
@@ -433,7 +451,7 @@ Each milestone ends with something the owner can try.
 | M3 | Android: all sign-in and account flows (codes, links, passkeys, delete account), Dashboard, Trades, Log trade, Trade detail, Accounts, Settings, **offline queue** | Log a trade in airplane mode; it syncs when back online with server-final numbers |
 | M4 | Android: Calendar, Daily review, Analytics, Playbook + setup + variants, Compare, folders, Search, Reports (CSV + PDF), CSV import | Every `Mobile — …` and `Sheet — …` frame implemented |
 | M5 | Production on Coolify, backups, CI complete | Live at journal.wisdomose.com |
-| Later | Website (the `Journal — …` and `Web mobile — …` frames), broker sync (Bybit, Binance, cTrader, MT4/MT5), iOS | — |
+| Later | Broker sync (Bybit, Binance, cTrader, MT4/MT5) | — |
 
 ## 14. Known risks
 
