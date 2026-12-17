@@ -7,12 +7,14 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -81,8 +83,29 @@ abstract class E2eTest {
         onAllNodes(hasTestTag(tag), useUnmergedTree = true)
 
     protected fun click(tag: String) {
-        waitTag(tag)
+        find(tag)
         tag(tag).performScrollToIfPossible().performClick()
+    }
+
+    /**
+     * Waits for [tag], and if it hasn't appeared, scrolls each list on screen to it: a lazy list only composes
+     * what is near the viewport, so an item further down doesn't exist until scrolled to.
+     */
+    protected fun find(tag: String) {
+        try {
+            waitTag(tag, timeout = 5_000)
+            return
+        } catch (_: AssertionError) {
+        }
+        val lists = compose.onAllNodes(hasScrollToNodeAction(), useUnmergedTree = true)
+        for (i in 0 until lists.fetchSemanticsNodes().size) {
+            try {
+                lists[i].performScrollToNode(hasTestTag(tag))
+                break
+            } catch (_: AssertionError) {
+            }
+        }
+        waitTag(tag)
     }
 
     protected fun clickText(text: String) {
@@ -91,7 +114,7 @@ abstract class E2eTest {
     }
 
     protected fun type(tag: String, text: String) {
-        waitTag(tag)
+        find(tag)
         tag(tag).performScrollToIfPossible().performTextReplacement(text)
     }
 
