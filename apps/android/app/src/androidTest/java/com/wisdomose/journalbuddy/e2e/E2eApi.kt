@@ -117,6 +117,22 @@ object E2eApi {
             put("clientUpdatedAt", Instant.now().toString())
         }
 
+        /**
+         * A closed EURUSD long like [openTrade] (16 pips of risk), fully exited at [exitPrice] [closedAgo] ago.
+         * 1.08770 is +2R, 1.08290 −1R.
+         */
+        fun closedTrade(accountId: String, exitPrice: String, openedAgo: java.time.Duration = java.time.Duration.ofMinutes(30), closedAgo: java.time.Duration = java.time.Duration.ofMinutes(10)): String {
+            val id = UuidV7.new()
+            val open = tradeBody(accountId, instrument("EURUSD"), openedAgo = openedAgo)
+            put("/trades/$id", JsonObject(open + ("exits" to buildJsonArray {
+                add(buildJsonObject {
+                    put("id", UuidV7.new()); put("price", exitPrice); put("size", "1.20")
+                    put("at", Instant.now().minus(closedAgo).truncatedTo(ChronoUnit.SECONDS).toString())
+                })
+            })))
+            return id
+        }
+
         fun trades(): List<JsonObject> = get("/trades?limit=50").obj["items"]!!.jsonArray.map { it.jsonObject }
         fun trade(id: String): Response = get("/trades/$id")
     }

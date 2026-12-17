@@ -56,6 +56,7 @@ import com.wisdomose.journalbuddy.data.UuidV7
 import com.wisdomose.journalbuddy.data.sync.Syncer
 import com.wisdomose.journalbuddy.ui.accounts.AccountDetailScreen
 import com.wisdomose.journalbuddy.ui.accounts.AccountsScreen
+import com.wisdomose.journalbuddy.ui.analytics.AnalyticsScreen
 import com.wisdomose.journalbuddy.ui.appContainer
 import com.wisdomose.journalbuddy.ui.calendar.CalendarScreen
 import com.wisdomose.journalbuddy.ui.components.JbIcons
@@ -93,6 +94,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class FolderRoute(val id: String)
 /** A day's review; [date] is the trading day, YYYY-MM-DD. */
 @Serializable data class ReviewRoute(val date: String)
+@Serializable data object AnalyticsRoute
 
 /**
  * What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. [opening] tells two
@@ -251,8 +253,10 @@ private fun ShellNavHost(nav: NavHostController) {
                 onAccounts = { nav.navigate(AccountsRoute) },
                 onSettings = { nav.navigate(SettingsRoute) },
                 onFolder = { nav.navigate(FolderRoute(it)) },
+                onAnalytics = { nav.navigate(AnalyticsRoute) },
             )
         }
+        composable<AnalyticsRoute> { AnalyticsScreen(onBack = back) }
         composable<TradeRoute> { TradeDetailScreen(it.toRoute<TradeRoute>().id, onBack = back) }
         composable<AccountsRoute> { AccountsScreen(onBack = back, onAccount = { id -> nav.navigate(AccountRoute(id)) }) }
         composable<AccountRoute> { AccountDetailScreen(it.toRoute<AccountRoute>().id, onBack = back) }

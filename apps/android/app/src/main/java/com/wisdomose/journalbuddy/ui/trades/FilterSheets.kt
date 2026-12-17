@@ -33,6 +33,7 @@ import com.wisdomose.journalbuddy.api.models.AccountDto
 import com.wisdomose.journalbuddy.api.models.SetupDto
 import com.wisdomose.journalbuddy.api.models.TradeDto
 import com.wisdomose.journalbuddy.ui.Format
+import com.wisdomose.journalbuddy.ui.RangePreset
 import com.wisdomose.journalbuddy.ui.components.Chip
 import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.JbSheet
@@ -44,11 +45,9 @@ import com.wisdomose.journalbuddy.ui.components.text
 import com.wisdomose.journalbuddy.ui.main.sessionLabel
 import com.wisdomose.journalbuddy.ui.theme.JbColors
 import com.wisdomose.journalbuddy.ui.theme.JbShapes
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
-import java.time.temporal.TemporalAdjusters
 
 private val SESSIONS = listOf(TradeDto.Session.asia, TradeDto.Session.london, TradeDto.Session.overlap, TradeDto.Session.new_york)
 
@@ -128,17 +127,17 @@ private fun rangeLabel(from: LocalDate?, to: LocalDate?): String = when {
 
 /** `Sheet — Date range`: presets, then a month to pick the first and last day on. */
 @Composable
-fun DateRangeSheet(initialFrom: LocalDate?, initialTo: LocalDate?, onApply: (LocalDate?, LocalDate?) -> Unit, onDismiss: () -> Unit) {
-    val today = LocalDate.now()
+fun DateRangeSheet(
+    initialFrom: LocalDate?,
+    initialTo: LocalDate?,
+    onApply: (LocalDate?, LocalDate?) -> Unit,
+    onDismiss: () -> Unit,
+    today: LocalDate = LocalDate.now(),
+) {
     var from by remember { mutableStateOf(initialFrom) }
     var to by remember { mutableStateOf(initialTo) }
     var month by remember { mutableStateOf(YearMonth.from(initialTo ?: today)) }
-    val presets = listOf(
-        stringResource(R.string.range_this_week) to (today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) to today),
-        stringResource(R.string.range_this_month) to (today.withDayOfMonth(1) to today),
-        stringResource(R.string.range_last_90) to (today.minusDays(89) to today),
-        stringResource(R.string.range_this_year) to (today.withDayOfYear(1) to today),
-    )
+    val presets = RangePreset.entries.map { stringResource(it.label) to (it.from(today) to today) }
     JbSheet(stringResource(R.string.range_title), onDismiss) {
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

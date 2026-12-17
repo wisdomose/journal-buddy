@@ -252,6 +252,7 @@
 
     <!-- More, folders -->
     <string name="more_folders">Folders</string>
+    <string name="more_analytics">Analytics</string>
     <string name="more_accounts">Accounts</string>
     <string name="more_settings">Settings</string>
     <string name="folder_offline_empty">Connect once to see this folder.</string>
@@ -486,4 +487,25 @@
     <string name="sign_out_delete">Sign out and delete them</string>
     <string name="field_current_password">Current password</string>
     <string name="password_wrong_current">Current password is wrong.</string>
+    <!-- Analytics -->
+    <string name="analytics_period">Date range</string>
+    <string name="analytics_by_session">Session</string>
+    <string name="analytics_by_setup">Setup</string>
+    <string name="analytics_by_pair">Pair</string>
+    <string name="analytics_by_weekday">Weekday</string>
+    <string name="analytics_avg_by_session">Average R by session</string>
+    <string name="analytics_avg_by_setup">Average R by setup</string>
+    <string name="analytics_avg_by_pair">Average R by pair</string>
+    <string name="analytics_avg_by_weekday">Average R by weekday</string>
+    <string name="analytics_net_by_session">Net by session</string>
+    <string name="analytics_net_by_setup">Net by setup</string>
+    <string name="analytics_net_by_pair">Net by pair</string>
+    <string name="analytics_net_by_weekday">Net by weekday</string>
+    <string name="analytics_no_session">No session</string>
+    <string name="analytics_results_in_r">Results in R</string>
+    <string name="analytics_mistakes">What mistakes cost you</string>
+    <string name="analytics_none">None</string>
+    <string name="analytics_no_trades">No closed trades</string>
+    <string name="analytics_offline_empty">Connect once to see analytics.</string>
+    <string name="analytics_pips">%1$s pips</string>
 </resources>

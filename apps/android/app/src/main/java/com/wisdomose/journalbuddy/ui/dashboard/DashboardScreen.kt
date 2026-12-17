@@ -1,12 +1,10 @@
 package com.wisdomose.journalbuddy.ui.dashboard
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,12 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +36,7 @@ import com.wisdomose.journalbuddy.ui.Format
 import com.wisdomose.journalbuddy.ui.components.AppScreen
 import com.wisdomose.journalbuddy.ui.components.Divider
 import com.wisdomose.journalbuddy.ui.components.EmptyNote
+import com.wisdomose.journalbuddy.ui.components.EquityCurve
 import com.wisdomose.journalbuddy.ui.components.ErrorNote
 import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.LoadingNote
@@ -258,24 +251,10 @@ private fun EquityCard(d: DashboardDto) {
             val to = LocalDate.parse(d.equity.to)
             Text(Format.range(from, to), style = text(12, color = JbColors.dim))
         }
-        val total = points.map { Format.dec(it.total.r)?.toFloat() ?: 0f }
-        val rules = points.map { Format.dec(it.rulesFollowed.r)?.toFloat() ?: 0f }
-        Canvas(Modifier.fillMaxWidth().height(96.dp)) {
-            val series = listOf(0f) + total
-            val ruled = listOf(0f) + rules
-            val lo = (series + ruled).min()
-            val hi = (series + ruled).max()
-            val span = (hi - lo).takeIf { it > 0f } ?: 1f
-            fun x(i: Int) = if (series.size == 1) 0f else size.width * i / (series.size - 1)
-            fun y(v: Float) = size.height - 2f - (v - lo) / span * (size.height - 4f)
-            val line = Path().apply { series.forEachIndexed { i, v -> if (i == 0) moveTo(x(i), y(v)) else lineTo(x(i), y(v)) } }
-            val area = Path().apply { addPath(line); lineTo(x(series.lastIndex), size.height); lineTo(0f, size.height); close() }
-            drawPath(area, Color(0x0A000000))
-            val grey = Path().apply { ruled.forEachIndexed { i, v -> if (i == 0) moveTo(x(i), y(v)) else lineTo(x(i), y(v)) } }
-            drawPath(grey, Color(0xFFA8A8A8), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(line, JbColors.black, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            if (series.size == 1) drawCircle(JbColors.black, 2.dp.toPx(), Offset(0f, y(series[0])))
-        }
+        EquityCurve(
+            total = points.map { Format.dec(it.total.r)?.toFloat() ?: 0f },
+            rulesFollowed = points.map { Format.dec(it.rulesFollowed.r)?.toFloat() ?: 0f },
+        )
         Text(stringResource(R.string.dash_if_rules, Format.r(d.equity.ifRulesFollowed.r)), style = text(12, color = JbColors.sub))
     }
 }

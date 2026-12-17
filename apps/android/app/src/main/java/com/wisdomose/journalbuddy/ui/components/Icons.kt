@@ -72,6 +72,7 @@ object JbIcons {
     val clipboardCheck = Lucide.drawable.lucide_ic_clipboard_check
     val imagePlus = Lucide.drawable.lucide_ic_image_plus
     val copy = Lucide.drawable.lucide_ic_copy
+    val chartNoAxesColumn = Lucide.drawable.lucide_ic_chart_no_axes_column
 }
 
 @Composable

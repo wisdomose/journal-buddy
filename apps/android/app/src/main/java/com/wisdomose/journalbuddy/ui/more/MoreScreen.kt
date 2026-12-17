@@ -70,13 +70,18 @@ class MoreViewModel(c: AppContainer) : JournalViewModel(c) {
     val accounts = dao.accounts().map { it.size }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 }
 
-/** `Mobile — More`: only what exists in the app so far (accounts, settings, saved folders). */
+/** `Mobile — More`: only what exists in the app so far (analytics, accounts, settings, saved folders). */
 @Composable
-fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String) -> Unit) {
+fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String) -> Unit, onAnalytics: () -> Unit) {
     val vm = containerViewModel { MoreViewModel(it) }
     val folders by vm.folders.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     AppScreen(header = { TabHeader(stringResource(R.string.tab_more)) }) {
+        item {
+            ListPanel {
+                ListRow(stringResource(R.string.more_analytics), first = true, icon = JbIcons.chartNoAxesColumn, titleSize = 15, onClick = onAnalytics)
+            }
+        }
         if (folders.isNotEmpty()) {
             item { SectionLabel(stringResource(R.string.more_folders)) }
             item {

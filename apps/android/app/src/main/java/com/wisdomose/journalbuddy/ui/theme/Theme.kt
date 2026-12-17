@@ -34,6 +34,8 @@ object JbColors {
     val onBlack = Color(0xFFFFFFFF)
     val gain = Color(0xFF15803D)
     val loss = Color(0xFFB42318)
+    /** The chart's second line ("if rules followed") and a breakeven column. */
+    val lineGrey = Color(0xFFA8A8A8)
     val errBg = Color(0xFFFDF0EF)
     val warnBg = Color(0xFFFFF7E6)
     val warnInk = Color(0xFF8A5300)

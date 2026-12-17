@@ -247,6 +247,25 @@ class JournalE2eTest : E2eTest() {
         waitGone(hasTestTag("not-synced"))
     }
 
+    @Test fun analyticsShowsThePeriodsResults() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val account = user.account()
+        // Opened and closed within the last half hour: inside "Last 90 days" whatever the time of day.
+        val win = user.closedTrade(account, exitPrice = "1.08770")
+        val loss = user.closedTrade(account, exitPrice = "1.08290")
+        launchSignedIn(user.token)
+        tradeSynced(win)
+        tradeSynced(loss)
+
+        click("tab-more")
+        clickText(s(R.string.more_analytics))
+        // +2R and −1R: net +1R over 2 trades, half of them won.
+        waitFor(hasTestTag("analytics-net") and hasText("+1.0R"))
+        waitText(context.resources.getQuantityString(R.plurals.trades_count, 2, 2))
+        waitText("50%")
+        waitText(s(R.string.analytics_avg_by_session))
+    }
+
     @Test fun aDepositChangesEquity() {
         val user = E2eApi.User(E2eApi.signUp())
         val account = user.account(name = "Main", balance = "40000")

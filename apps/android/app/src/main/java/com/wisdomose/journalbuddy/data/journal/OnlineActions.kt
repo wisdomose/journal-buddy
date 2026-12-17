@@ -1,16 +1,21 @@
 package com.wisdomose.journalbuddy.data.journal
 
+import com.wisdomose.journalbuddy.api.models.BreakdownDto
 import com.wisdomose.journalbuddy.api.models.CalendarDto
 import com.wisdomose.journalbuddy.api.models.CreateAccountDto
 import com.wisdomose.journalbuddy.api.models.CreateTransactionDto
 import com.wisdomose.journalbuddy.api.models.DailyReviewDto
 import com.wisdomose.journalbuddy.api.models.DashboardDto
 import com.wisdomose.journalbuddy.api.models.DeleteMeDto
+import com.wisdomose.journalbuddy.api.models.DistributionDto
+import com.wisdomose.journalbuddy.api.models.MistakesDto
 import com.wisdomose.journalbuddy.api.models.ProblemDto
 import com.wisdomose.journalbuddy.api.models.PutSettingsDto
 import com.wisdomose.journalbuddy.api.models.SettingsDto
+import com.wisdomose.journalbuddy.api.models.SummaryDto
 import com.wisdomose.journalbuddy.api.models.TradePageDto
 import com.wisdomose.journalbuddy.api.models.UpdateAccountDto
+import com.wisdomose.journalbuddy.api.apis.AnalyticsApi
 import com.wisdomose.journalbuddy.api.apis.DashboardApi
 import com.wisdomose.journalbuddy.data.api.Http
 import com.wisdomose.journalbuddy.data.api.JbJson
@@ -21,6 +26,7 @@ import com.wisdomose.journalbuddy.data.db.MetaEntity
 import com.wisdomose.journalbuddy.data.db.SettingsEntity
 import com.wisdomose.journalbuddy.data.db.TransactionEntity
 import com.wisdomose.journalbuddy.data.sync.Syncer
+import kotlinx.serialization.KSerializer
 import retrofit2.Response
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -103,6 +109,34 @@ class OnlineActions(private val http: Http, private val dao: JournalDao, private
 
     suspend fun cachedCalendar(month: String): CalendarDto? =
         dao.meta("${Meta.CALENDAR}.$month")?.let { runCatching { JbJson.decodeFromString(CalendarDto.serializer(), it) }.getOrNull() }
+
+    /**
+     * Analytics over every account for the trading days [from] to [to] (null: open). Each answer is kept
+     * under [rangeKey], the period as the screen names it, so the last one seen shows offline.
+     */
+    suspend fun analyticsSummary(rangeKey: String, from: String?, to: String?): ActionResult<SummaryDto> =
+        cached("summary.$rangeKey", SummaryDto.serializer()) { http.analytics.analyticsSummary(from = from, to = to) }
+
+    suspend fun analyticsBreakdown(by: AnalyticsApi.ByAnalyticsBreakdown, rangeKey: String, from: String?, to: String?): ActionResult<BreakdownDto> =
+        cached("breakdown.${by.value}.$rangeKey", BreakdownDto.serializer()) { http.analytics.analyticsBreakdown(by = by, from = from, to = to) }
+
+    /** Bins 1R wide, the server's default; `width` is left out because Retrofit would send the enum's Kotlin name. */
+    suspend fun analyticsDistribution(rangeKey: String, from: String?, to: String?): ActionResult<DistributionDto> =
+        cached("distribution.$rangeKey", DistributionDto.serializer()) { http.analytics.analyticsDistribution(from = from, to = to, width = null) }
+
+    suspend fun analyticsMistakes(rangeKey: String, from: String?, to: String?): ActionResult<MistakesDto> =
+        cached("mistakes.$rangeKey", MistakesDto.serializer()) { http.analytics.analyticsMistakes(from = from, to = to) }
+
+    suspend fun cachedAnalyticsSummary(rangeKey: String): SummaryDto? = cachedValue("summary.$rangeKey", SummaryDto.serializer())
+    suspend fun cachedAnalyticsBreakdown(by: AnalyticsApi.ByAnalyticsBreakdown, rangeKey: String): BreakdownDto? = cachedValue("breakdown.${by.value}.$rangeKey", BreakdownDto.serializer())
+    suspend fun cachedAnalyticsDistribution(rangeKey: String): DistributionDto? = cachedValue("distribution.$rangeKey", DistributionDto.serializer())
+    suspend fun cachedAnalyticsMistakes(rangeKey: String): MistakesDto? = cachedValue("mistakes.$rangeKey", MistakesDto.serializer())
+
+    private suspend fun <T> cached(key: String, serializer: KSerializer<T>, block: suspend () -> Response<T>): ActionResult<T> =
+        call(block).also { if (it is ActionResult.Ok) dao.putMeta(MetaEntity("${Meta.ANALYTICS}.$key", JbJson.encodeToString(serializer, it.value))) }
+
+    private suspend fun <T> cachedValue(key: String, serializer: KSerializer<T>): T? =
+        dao.meta("${Meta.ANALYTICS}.$key")?.let { runCatching { JbJson.decodeFromString(serializer, it) }.getOrNull() }
 
     /** GET /reviews/{date}: the day's review as the server has it (empty fields when there is none). */
     suspend fun review(date: String): ActionResult<DailyReviewDto> = call { http.reviews.reviewsGet(date) }

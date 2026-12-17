@@ -23,6 +23,7 @@ object Meta {
     const val DASHBOARD = "cache.dashboard"
     const val FOLDER = "cache.folder"
     const val CALENDAR = "cache.calendar"
+    const val ANALYTICS = "cache.analytics"
     /** The account the screens show; none for all of them. */
     const val SELECTED_ACCOUNT = "ui.account"
 }
