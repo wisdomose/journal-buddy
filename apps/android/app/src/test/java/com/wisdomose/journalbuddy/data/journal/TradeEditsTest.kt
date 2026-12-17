@@ -186,6 +186,16 @@ class TradeEditsTest {
     }
 
     @Test
+    fun `Journal sends the version the edit was made against, not a newer synced one`() = runTest {
+        val w = Wired(synced)
+        val opened = synced.version - 1
+        gateway.putTrade = { id, _, _ -> Outcome.Conflict(trade(id, version = synced.version)) }
+
+        assertEquals(SaveRefused.Reason.ChangedElsewhere, refused { w.journal.saveTrade("t1", put(notes = "edited"), online = true, baseVersion = opened) })
+        assertEquals(true, gateway.calls.single().contains("If-Match=$opened"))
+    }
+
+    @Test
     fun `Journal shows a lost connection as an error and queues nothing`() = runTest {
         val w = Wired(synced)
         gateway.putTrade = { _, _, _ -> Outcome.Retry("timeout", connection = true) }

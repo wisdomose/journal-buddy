@@ -114,11 +114,16 @@ class Journal(
      * the server already has can only be closed offline, not otherwise changed; [closingOnly] says the
      * change is just that.
      */
-    suspend fun saveTrade(id: String, put: PutTradeDto, online: Boolean, closingOnly: Boolean = false): TradeDto {
+    /**
+     * [baseVersion] is the version the edit was made against (the form's, when it opened). A synced trade's
+     * PUT carries it as If-Match, so a change another device made meanwhile is a conflict, not overwritten,
+     * even when a sync has already brought that change to this phone.
+     */
+    suspend fun saveTrade(id: String, put: PutTradeDto, online: Boolean, closingOnly: Boolean = false, baseVersion: Long? = null): TradeDto {
         val existing = dao.tradeNow(id)
         when (TradeRoute.save(existing, online, closingOnly)) {
             TradeRoute.Way.ReadOnlyOffline -> throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
-            TradeRoute.Way.Api -> return edits.put(existing!!, put).orThrow()!!
+            TradeRoute.Way.Api -> return edits.put(existing!!.let { if (baseVersion != null) it.copy(version = baseVersion) else it }, put).orThrow()!!
             TradeRoute.Way.Outbox -> Unit
         }
         val account = dao.accountNow(put.accountId)?.body ?: throw SaveRefused(SaveRefused.Reason.NoAccount)

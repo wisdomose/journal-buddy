@@ -199,17 +199,19 @@ class JournalE2eTest : E2eTest() {
         launchSignedIn(user.token)
         tradeSynced(id)
 
-        // Another device changes the trade after this phone last synced it (the next periodic sync is
-        // minutes away), so the phone's edit carries an old If-Match.
-        // The API takes an update to an existing trade only with the version it was made against.
-        val version = user.trade(id).obj["version"]!!.jsonPrimitive.content
-        user.put("/trades/$id", user.tradeBody(account, user.instrument("EURUSD"), notes = "from the laptop"), headers = mapOf("If-Match" to version))
-
         openTrade(id)
         click("trade-actions")
         clickText(s(R.string.action_edit))
         waitTag("log-trade-sheet")
         clickText(s(R.string.log_shots_notes))
+        waitTag("log-notes")
+
+        // Another device changes the trade while this phone's edit is open, so the edit was made against an
+        // older version. Even if a sync brings the change in first, the save must conflict, not overwrite it.
+        // The API takes an update to an existing trade only with the version it was made against.
+        val version = user.trade(id).obj["version"]!!.jsonPrimitive.content
+        user.put("/trades/$id", user.tradeBody(account, user.instrument("EURUSD"), notes = "from the laptop"), headers = mapOf("If-Match" to version))
+
         type("log-notes", "from the phone")
         click("log-save")
 

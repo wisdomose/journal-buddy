@@ -362,7 +362,7 @@ class LogTradeViewModel(c: AppContainer, private val request: LogTradeRequest) :
                         RuleCheckInput(ruleKey(it.setupRuleId, it.variantRuleChangeId) in followed, it.setupRuleId, it.variantRuleChangeId)
                     },
                 )
-                c.journal.saveTrade(tradeId, put, online.value)
+                c.journal.saveTrade(tradeId, put, online.value, baseVersion = stored?.version)
                 // Screenshots: removals, labels and order of the ones it had, then the new ones, last.
                 val kept = shots.mapNotNull { it.existing?.let { e -> it to e } }
                 val keptIds = kept.map { it.second.id }.toSet()
