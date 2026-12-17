@@ -151,6 +151,10 @@ interface JournalDao {
     suspend fun unsentWrite(entityId: String, kind: WriteKind): OutboxEntity?
     @Query("SELECT * FROM outbox WHERE entityId = :entityId ORDER BY seq") suspend fun writesFor(entityId: String): List<OutboxEntity>
     @Upsert suspend fun upsertWrite(row: OutboxEntity): Long
+    /** A send starts: the one place an attempt is counted. */
+    @Query("UPDATE outbox SET state = 'Sent', attempts = attempts + 1 WHERE seq = :seq") suspend fun markWriteSent(seq: Long): Int
+    @Query("UPDATE outbox SET state = 'Pending', lastError = :error WHERE seq = :seq") suspend fun writeBackToPending(seq: Long, error: String): Int
+    @Query("UPDATE outbox SET state = 'Failed', lastError = :error WHERE seq = :seq") suspend fun markWriteFailed(seq: Long, error: String): Int
     @Delete suspend fun deleteWrite(row: OutboxEntity)
     @Query("DELETE FROM outbox WHERE entityId IN (:ids)") suspend fun deleteWritesFor(ids: List<String>)
     @Query("SELECT COUNT(*) FROM outbox") fun outboxCount(): Flow<Int>

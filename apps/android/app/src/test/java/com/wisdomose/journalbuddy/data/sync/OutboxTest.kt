@@ -187,11 +187,12 @@ class OutboxTest {
     }
 
     @Test
-    fun `screenshots of a trade the server hasn't had yet wait for it`() = runTest {
+    fun `screenshots of a trade the server hasn't had yet wait for it, without asking for a retry of their own`() = runTest {
         store.trades["t1"] = trade("t1").toEntity(SyncState.Pending, localOnly = true)
         store.shots["s1"] = localShot("s1", "t1", "/nowhere")
-        assertEquals(Drain.Retry, outbox.sendScreenshots())
+        assertEquals(Drain.Done, outbox.sendScreenshots())
         assertTrue(gateway.calls.isEmpty())
+        assertEquals(UploadState.Local, store.shots.getValue("s1").upload)
     }
 
     @Test
@@ -257,5 +258,120 @@ class OutboxTest {
         gateway.putTrade = { id, _, _ -> Outcome.Ok(trade(id).copy(riskAmount = "49.99")) }
         outbox.sendTrades()
         assertTrue(logs.single(), logs.single().contains("riskAmount 50.00 on the phone, 49.99 on the server"))
+    }
+
+    // ---- Issue #3: no single item blocks the others or the later steps ----
+
+    private fun reviewWrite(seq: Long, date: String) = OutboxEntity(
+        seq = seq, kind = WriteKind.ReviewPut, entityId = date, createdAtMillis = seq, baseVersion = null,
+        payload = JbJson.encodeToString(PutDailyReviewDto.serializer(), PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:00:00.000Z")),
+    )
+
+    private fun shotFile() = File.createTempFile("shot", ".png").apply { writeBytes(byteArrayOf(1)); deleteOnExit() }
+
+    @Test
+    fun `a new trade refused for good leaves its screenshots waiting, and the reviews still go and the run is done`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        store.outbox += reviewWrite(2, "2026-12-15")
+        store.shots["s1"] = localShot("s1", "t1", shotFile().path)
+        gateway.putTrade = { _, _, _ -> Outcome.Refused(422, "validation_failed") }
+
+        assertEquals(Drain.Done, outbox.sendAll())
+
+        assertEquals(SyncState.Failed, store.trades.getValue("t1").sync)
+        assertEquals("its screenshot is neither sent nor dropped", UploadState.Local, store.shots.getValue("s1").upload)
+        assertFalse(gateway.calls.any { it.startsWith("upload-url") })
+        assertEquals("PUT /reviews/2026-12-15 If-Match=null", gateway.calls.last())
+
+        gateway.calls.clear()
+        assertEquals("the next run has nothing to retry", Drain.Done, Outbox(gateway, store).sendAll())
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test
+    fun `a presigned URL answered 403 is fetched afresh once, and the upload goes through`() = runTest {
+        store.trades["t1"] = trade("t1").toEntity(SyncState.Synced, localOnly = false)
+        store.shots["s1"] = localShot("s1", "t1", shotFile().path)
+        var puts = 0
+        gateway.putBytes = { if (++puts == 1) Outcome.Refused(403, null) else Outcome.Ok(Unit) }
+
+        assertEquals(Drain.Done, outbox.sendScreenshots())
+
+        assertEquals(listOf("upload-url s1", "PUT https://r2/upload/s1", "upload-url s1", "PUT https://r2/upload/s1", "confirm s1"), gateway.calls)
+        assertEquals(UploadState.Ready, store.shots.getValue("s1").upload)
+    }
+
+    @Test
+    fun `a presigned URL answered 403 twice marks the screenshot failed, and the next one still goes`() = runTest {
+        store.trades["t1"] = trade("t1").toEntity(SyncState.Synced, localOnly = false)
+        store.shots["s1"] = localShot("s1", "t1", shotFile().path)
+        store.shots["s2"] = localShot("s2", "t1", shotFile().path, position = 1)
+        gateway.putBytes = { url -> if (url.endsWith("s1")) Outcome.Refused(403, null) else Outcome.Ok(Unit) }
+
+        assertEquals(Drain.Done, outbox.sendScreenshots())
+
+        assertEquals(2, gateway.calls.count { it == "upload-url s1" })
+        assertEquals(UploadState.Failed, store.shots.getValue("s1").upload)
+        assertEquals(UploadState.Ready, store.shots.getValue("s2").upload)
+
+        gateway.calls.clear()
+        assertEquals("a failed screenshot is not tried again", Drain.Done, Outbox(gateway, store).sendScreenshots())
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test
+    fun `a write sent and put back counts one attempt`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { _, _, _ -> Outcome.Retry("http 502") }
+
+        outbox.sendTrades()
+        assertEquals(1, store.outbox.single().attempts)
+        Outbox(gateway, store).sendTrades()
+        assertEquals(2, store.outbox.single().attempts)
+    }
+
+    @Test
+    fun `a write that keeps failing with a 5xx doesn't hold up the screenshots or reviews`() = runTest {
+        localTrade("t1", version = 3, localOnly = false)
+        store.outbox += putWrite(1, "t1", 3)
+        store.outbox += reviewWrite(2, "2026-12-15")
+        store.trades["t2"] = trade("t2").toEntity(SyncState.Synced, localOnly = false)
+        store.shots["s1"] = localShot("s1", "t2", shotFile().path)
+        gateway.putTrade = { _, _, _ -> Outcome.Retry("http 502") }
+
+        assertEquals(Drain.Retry, outbox.sendAll())
+
+        assertNull(outbox.halt)
+        assertEquals(UploadState.Ready, store.shots.getValue("s1").upload)
+        assertEquals("PUT /reviews/2026-12-15 If-Match=null", gateway.calls.last())
+    }
+
+    @Test
+    fun `a 429 stops the run where it is and keeps the server's wait`() = runTest {
+        localTrade("t1"); localTrade("t2")
+        store.outbox += putWrite(1, "t1", null)
+        store.outbox += putWrite(2, "t2", null)
+        store.outbox += reviewWrite(3, "2026-12-15")
+        gateway.putTrade = { _, _, _ -> Outcome.Retry("too_many_requests", retryAfterMillis = 30_000) }
+
+        assertEquals(Drain.Retry, outbox.sendAll())
+
+        assertEquals("nothing else is called", 1, gateway.calls.size)
+        assertEquals(30_000L, outbox.retryAfterMillis)
+        assertTrue(store.outbox.all { it.state == WriteState.Pending })
+    }
+
+    @Test
+    fun `no connection stops the later steps too`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        store.outbox += reviewWrite(2, "2026-12-15")
+        gateway.putTrade = { _, _, _ -> Outcome.Retry("timeout", connection = true) }
+
+        assertEquals(Drain.Retry, outbox.sendAll())
+        assertEquals(1, gateway.calls.size)
+        assertNull(outbox.retryAfterMillis)
     }
 }

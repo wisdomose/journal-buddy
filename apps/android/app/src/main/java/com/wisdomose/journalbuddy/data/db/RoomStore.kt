@@ -131,25 +131,25 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore {
 
     override suspend fun writes(): List<OutboxEntity> = dao.outboxNow()
 
+    // Each changes only the row's state, by its seq: the copy the outbox holds may be older than the row
+    // (a newer change merged into it), and a row removed meanwhile (a conflict, a delete) stays removed.
+    // An attempt is counted once, when it is sent.
+
     override suspend fun markSent(write: OutboxEntity) {
-        dao.upsertWrite(write.copy(state = WriteState.Sent, attempts = write.attempts + 1))
+        dao.markWriteSent(write.seq)
     }
 
     override suspend fun backToPending(write: OutboxEntity, error: String) {
-        // Only if it is still there: a conflict or a newer change may have replaced it meanwhile.
-        db.withTransaction {
-            if (dao.writesFor(write.entityId).any { it.seq == write.seq }) {
-                dao.upsertWrite(write.copy(state = WriteState.Pending, attempts = write.attempts + 1, lastError = error))
-            }
-        }
+        dao.writeBackToPending(write.seq, error)
     }
 
     override suspend fun markFailed(write: OutboxEntity, error: String) = db.withTransaction {
-        dao.upsertWrite(write.copy(state = WriteState.Failed, attempts = write.attempts + 1, lastError = error))
-        when (write.kind) {
-            WriteKind.TradePut, WriteKind.TradeDelete -> dao.tradeNow(write.entityId)?.let { dao.upsertTrades(listOf(it.copy(sync = SyncState.Failed))) }
-            WriteKind.ReviewPut -> dao.reviewNow(write.entityId)?.let { dao.upsertReviews(listOf(it.copy(sync = SyncState.Failed))) }
-            WriteKind.ScreenshotRemove -> Unit
+        if (dao.markWriteFailed(write.seq, error) > 0) {
+            when (write.kind) {
+                WriteKind.TradePut, WriteKind.TradeDelete -> dao.tradeNow(write.entityId)?.let { dao.upsertTrades(listOf(it.copy(sync = SyncState.Failed))) }
+                WriteKind.ReviewPut -> dao.reviewNow(write.entityId)?.let { dao.upsertReviews(listOf(it.copy(sync = SyncState.Failed))) }
+                WriteKind.ScreenshotRemove -> Unit
+            }
         }
         Unit
     }

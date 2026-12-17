@@ -41,9 +41,13 @@ sealed interface Outcome<out T> {
     /**
      * Try again later: no connection, a 5xx, a 429, or 503 `fx_rate_unavailable` (the server has no rate
      * for the trade's date yet). [connection] is true when the phone couldn't reach the server at all,
-     * so nothing else in the outbox will get through either.
+     * so nothing else in the outbox will get through either. [retryAfterMillis] is set only on a 429:
+     * how long the server asked the phone to wait before calling again.
      */
-    data class Retry(val reason: String, val connection: Boolean = false) : Outcome<Nothing>
+    data class Retry(val reason: String, val connection: Boolean = false, val retryAfterMillis: Long? = null) : Outcome<Nothing> {
+        /** Nothing else gets through either: the phone is offline, or the server asked it to wait. */
+        val stopsRun: Boolean get() = connection || retryAfterMillis != null
+    }
 
     /** The server refused it for good (400, 404, 409 other than a version conflict, 413). */
     data class Refused(val status: Int, val code: String?) : Outcome<Nothing>
@@ -57,7 +61,10 @@ interface Gateway {
     suspend fun putTrade(id: String, body: PutTradeDto, ifMatch: Long?): Outcome<TradeDto>
     suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit>
     suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto): Outcome<ScreenshotUploadDto>
-    /** PUT of the file's bytes to a presigned URL, with exactly the Content-Type that was signed. */
+    /**
+     * PUT of the file's bytes to a presigned URL, with exactly the Content-Type that was signed. A 403
+     * (an expired or rejected URL) comes back as `Refused(403)`: the outbox asks for a fresh URL once.
+     */
     suspend fun putBytes(url: String, file: File, contentType: String): Outcome<Unit>
     suspend fun confirmScreenshot(tradeId: String, id: String): Outcome<ScreenshotDto>
     suspend fun updateScreenshot(tradeId: String, id: String, label: String?, position: Long?): Outcome<ScreenshotDto>
@@ -94,8 +101,8 @@ class RetrofitGateway(
         storage.newCall(request).execute().use { response ->
             when {
                 response.isSuccessful -> Outcome.Ok(Unit)
-                // An expired URL (403) or a storage hiccup: ask for a fresh URL next time.
-                response.code == 403 || response.code >= 500 -> Outcome.Retry("storage ${response.code}")
+                response.code == 429 -> Outcome.Retry("storage 429", retryAfterMillis = retryAfterMillis(response.header("Retry-After")) ?: DEFAULT_RETRY_AFTER_MILLIS)
+                response.code >= 500 -> Outcome.Retry("storage ${response.code}")
                 else -> Outcome.Refused(response.code, null)
             }
         }
@@ -139,7 +146,8 @@ class RetrofitGateway(
         } else {
             val text = response.errorBody()?.string().orEmpty()
             val code = runCatching { JbJson.decodeFromString(ProblemDto.serializer(), text).code }.getOrNull()
-            classify(response.code(), code) {
+            val retryAfter = if (response.code() == 429) retryAfterMillis(response.headers()["Retry-After"]) else null
+            classify(response.code(), code, retryAfter) {
                 conflict?.let { s -> runCatching { current(JbJson.decodeFromString(s, text)) }.getOrNull() }
             }
         }
@@ -151,11 +159,26 @@ class RetrofitGateway(
 
     companion object {
         /** The rule [Outcome] documents, kept apart so it is tested without a server. */
-        fun <T> classify(status: Int, code: String?, current: () -> Any?): Outcome<T> = when {
+        fun <T> classify(status: Int, code: String?, retryAfterMillis: Long? = null, current: () -> Any?): Outcome<T> = when {
             status == 401 -> Outcome.SignedOut
             status == 409 && code == "version_conflict" -> Outcome.Conflict(current())
-            status == 429 || status >= 500 -> Outcome.Retry(code ?: "http $status")
+            status == 429 -> Outcome.Retry(code ?: "http 429", retryAfterMillis = retryAfterMillis ?: DEFAULT_RETRY_AFTER_MILLIS)
+            status >= 500 -> Outcome.Retry(code ?: "http $status")
             else -> Outcome.Refused(status, code)
+        }
+
+        /** A 429 without a usable Retry-After waits this long. */
+        const val DEFAULT_RETRY_AFTER_MILLIS = 60_000L
+        /** A Retry-After longer than this is capped, so one odd header can't stall the outbox for days. */
+        const val MAX_RETRY_AFTER_MILLIS = 60 * 60_000L
+
+        /** Retry-After as seconds or as an HTTP date (RFC 9110 §10.2.3); null when absent or unreadable. */
+        fun retryAfterMillis(header: String?, now: java.time.Instant = java.time.Instant.now()): Long? {
+            val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val millis = value.toLongOrNull()?.let { it * 1000 }
+                ?: runCatching { java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - now.toEpochMilli() }.getOrNull()
+                ?: return null
+            return millis.coerceIn(0, MAX_RETRY_AFTER_MILLIS)
         }
     }
 }

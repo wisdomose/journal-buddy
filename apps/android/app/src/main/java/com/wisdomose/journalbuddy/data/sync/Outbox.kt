@@ -19,6 +19,7 @@ import java.io.File
 interface OutboxStore {
     /** Writes not yet confirmed and not failed, oldest first. A write left `Sent` by a killed run is sent again. */
     suspend fun writes(): List<OutboxEntity>
+    /** The write is on its way; this counts one attempt. The others change only its state and error. */
     suspend fun markSent(write: OutboxEntity)
     suspend fun backToPending(write: OutboxEntity, error: String)
     suspend fun markFailed(write: OutboxEntity, error: String)
@@ -70,6 +71,21 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
     /** Writes already tried in this run: each is tried once per run, and one made meanwhile is picked up. */
     private val tried = mutableSetOf<Long>()
 
+    /**
+     * Why the run stopped early: no connection, or a 429. Nothing else would get through, so the steps
+     * after it are not tried either. Null while the run goes on.
+     */
+    var halt: Outcome.Retry? = null
+        private set
+
+    /** The wait a 429 asked for, if the run stopped on one. */
+    val retryAfterMillis: Long? get() = halt?.retryAfterMillis
+
+    private fun halted(outcome: Outcome.Retry): Drain {
+        halt = outcome
+        return Drain.Retry
+    }
+
     private suspend fun next(vararg kinds: WriteKind): OutboxEntity? =
         store.writes().firstOrNull { it.kind in kinds && tried.add(it.seq) }
 
@@ -94,7 +110,7 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
                 is Outcome.Retry -> {
                     store.backToPending(write, outcome.reason)
                     result = Drain.Retry
-                    if (outcome.connection) return Drain.Retry
+                    if (outcome.stopsRun) return halted(outcome)
                 }
                 is Outcome.Refused -> when {
                     // Deleting what is already gone, or a trade that isn't the user's: nothing to keep.
@@ -118,7 +134,7 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
             when (val outcome = gateway.deleteScreenshot(tradeId, write.entityId)) {
                 is Outcome.Ok -> { store.remove(write); store.screenshotGone(write.entityId) }
                 is Outcome.Refused -> { store.remove(write); store.screenshotGone(write.entityId) }
-                is Outcome.Retry -> { result = Drain.Retry; if (outcome.connection) return Drain.Retry }
+                is Outcome.Retry -> { result = Drain.Retry; if (outcome.stopsRun) return halted(outcome) }
                 is Outcome.Conflict -> { store.remove(write); store.screenshotGone(write.entityId) }
                 Outcome.SignedOut -> return Drain.SignedOut
             }
@@ -129,17 +145,16 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
                 store.screenshotGone(shot.id)
                 continue
             }
-            // The trade itself hasn't reached the server yet: its screenshots follow it.
-            if (trade.localOnly) {
-                result = Drain.Retry
-                continue
-            }
+            // The trade itself hasn't reached the server yet: its screenshots follow it. They wait without
+            // asking for a retry: the trade's own write does that while it is pending, and a trade the
+            // server refused must not keep the rest of the outbox retrying.
+            if (trade.localOnly) continue
             when (val step = sendScreenshot(shot)) {
                 null -> Unit
                 Outcome.SignedOut -> return Drain.SignedOut
                 is Outcome.Retry -> {
                     result = Drain.Retry
-                    if (step.connection) return Drain.Retry
+                    if (step.stopsRun) return halted(step)
                 }
                 else -> Unit
             }
@@ -158,13 +173,19 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
                 return null
             }
             val request = ScreenshotUploadRequestDto(id = shot.id, contentType = type, bytes = shot.bytes, timeframeLabel = shot.timeframeLabel)
-            val upload = when (val r = gateway.uploadUrl(shot.tradeId, request)) {
-                is Outcome.Ok -> r.value
-                else -> return stopped(shot, r)
-            }
-            when (val r = gateway.putBytes(upload.uploadUrl, file, shot.contentType)) {
-                is Outcome.Ok -> Unit
-                else -> return stopped(shot, r)
+            // A presigned URL answered 403 (expired, or the storage refused it): one fresh URL, then failed.
+            var urls = 0
+            while (true) {
+                val upload = when (val r = gateway.uploadUrl(shot.tradeId, request)) {
+                    is Outcome.Ok -> r.value
+                    else -> return stopped(shot, r)
+                }
+                urls++
+                when (val r = gateway.putBytes(upload.uploadUrl, file, shot.contentType)) {
+                    is Outcome.Ok -> break
+                    is Outcome.Refused -> if (r.status == 403 && urls < PRESIGNED_URL_TRIES) continue else return stopped(shot, r)
+                    else -> return stopped(shot, r)
+                }
             }
             store.screenshotUploaded(shot)
             shot = shot.copy(upload = UploadState.Uploaded)
@@ -210,7 +231,7 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
                 is Outcome.Retry -> {
                     store.backToPending(write, outcome.reason)
                     result = Drain.Retry
-                    if (outcome.connection) return Drain.Retry
+                    if (outcome.stopsRun) return halted(outcome)
                 }
                 is Outcome.Refused -> store.markFailed(write, outcome.code ?: "http ${outcome.status}")
                 Outcome.SignedOut -> {
@@ -222,21 +243,33 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
         return result
     }
 
-    /** All three steps in order. Screenshots of a trade still on its way wait for the next run. */
+    /**
+     * All three steps in order. A Retry in one step doesn't stop the next (PLAN.md §9: no single item
+     * holds up the others); only a [halt] or a 401 does. Screenshots of a trade still on its way wait
+     * for the next run.
+     */
     suspend fun sendAll(): Drain {
-        val steps = mutableListOf<Drain>()
+        var result = Drain.Done
         for (step in listOf(::sendTrades, ::sendScreenshots, ::sendReviews)) {
-            val result = step()
-            if (result == Drain.SignedOut) return result
-            steps += result
+            when (step()) {
+                Drain.SignedOut -> return Drain.SignedOut
+                Drain.Retry -> result = Drain.Retry
+                Drain.Done -> Unit
+            }
+            if (halt != null) return Drain.Retry
         }
-        return if (steps.all { it == Drain.Done }) Drain.Done else Drain.Retry
+        return result
     }
 
     /**
      * PLAN.md §5's drift warning: the preview the phone showed against the server's final numbers. Only
      * logged; the server's copy replaces the phone's either way.
      */
+    companion object {
+        /** Presigned upload URLs tried per screenshot per run: the first, and one fresh one after a 403. */
+        const val PRESIGNED_URL_TRIES = 2
+    }
+
     private suspend fun drift(write: OutboxEntity, server: TradeDto) {
         val local = store.trade(write.entityId)?.body ?: return
         val fields = listOf(

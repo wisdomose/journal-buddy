@@ -99,11 +99,18 @@ class FakeStore : OutboxStore, SyncStore {
         val i = outbox.indexOfFirst { it.seq == write.seq }
         if (i >= 0) outbox[i] = write
     }
-    override suspend fun markSent(write: OutboxEntity) = replace(write.copy(state = WriteState.Sent))
-    override suspend fun backToPending(write: OutboxEntity, error: String) = replace(write.copy(state = WriteState.Pending, lastError = error, attempts = write.attempts + 1))
+    /** Like RoomStore's UPDATE … WHERE seq: only the stored row's state changes; false when it is gone. */
+    private fun update(seq: Long, change: (OutboxEntity) -> OutboxEntity): Boolean {
+        val i = outbox.indexOfFirst { it.seq == seq }
+        if (i >= 0) outbox[i] = change(outbox[i])
+        return i >= 0
+    }
+    override suspend fun markSent(write: OutboxEntity) { update(write.seq) { it.copy(state = WriteState.Sent, attempts = it.attempts + 1) } }
+    override suspend fun backToPending(write: OutboxEntity, error: String) { update(write.seq) { it.copy(state = WriteState.Pending, lastError = error) } }
     override suspend fun markFailed(write: OutboxEntity, error: String) {
-        replace(write.copy(state = WriteState.Failed, lastError = error))
-        trades[write.entityId]?.let { trades[it.id] = it.copy(sync = SyncState.Failed) }
+        if (update(write.seq) { it.copy(state = WriteState.Failed, lastError = error) }) {
+            trades[write.entityId]?.let { trades[it.id] = it.copy(sync = SyncState.Failed) }
+        }
     }
     override suspend fun remove(write: OutboxEntity) { outbox.removeAll { it.seq == write.seq } }
 
@@ -192,7 +199,10 @@ class FakeGateway : Gateway {
         calls += "PUT /reviews/$date If-Match=$ifMatch"
         return putReview.invoke(date, body, ifMatch)
     }
-    override suspend fun sync(since: String?): Outcome<SyncDto> { calls += "GET /sync since=$since"; return pages.removeAt(0) }
+    override suspend fun sync(since: String?): Outcome<SyncDto> {
+        calls += "GET /sync since=$since"
+        return if (pages.isEmpty()) Outcome.Ok(page("c-${calls.size}")) else pages.removeAt(0)
+    }
     override suspend fun fxRates(from: String, to: String): Outcome<List<FxRateDto>> { calls += "GET /fx-rates $from $to"; return rates.invoke(from, to) }
     override suspend fun me(): Outcome<MeDto> = Outcome.Ok(MeDto("u1", "a@b.c", "A", true))
 }

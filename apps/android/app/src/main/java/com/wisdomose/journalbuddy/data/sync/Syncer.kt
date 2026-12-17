@@ -2,12 +2,12 @@ package com.wisdomose.journalbuddy.data.sync
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.Keep
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -36,14 +36,19 @@ data class SyncStatus(
  * - **Down** ([syncNow]): on app start, pull-to-refresh, every [FOREGROUND_INTERVAL_MILLIS] while the
  *   app is in front, when the connection comes back, and as the last step of every outbox run (so a
  *   successful upload is followed by the server's numbers). One at a time.
- * - **Up** ([kick]): a unique WorkManager chain, `outbox`, that waits for a network and backs off
- *   exponentially: trades → screenshots → reviews → sync down. Each write appends a chain; a run finds
- *   the whole outbox, so a chain behind another has little left to do.
+ * - **Up** ([kick]): one unique WorkManager work, `outbox`, running a [DrainWorker] that waits for a
+ *   network and backs off exponentially. It sends trades → screenshots → reviews until nothing new is
+ *   left, then syncs down ([DrainRun]). A write made while it runs is picked up by that run; otherwise a
+ *   kick replaces the work with one that starts now ([DrainGate]), so writes never queue workers and a
+ *   drain in backoff doesn't hold up a new write.
+ * - A 429 is honoured: nothing calls the server again before its Retry-After.
  */
 class Syncer(private val context: Context, private val dao: JournalDao, private val gateway: Gateway, private val store: com.wisdomose.journalbuddy.data.db.RoomStore) {
     private val mutex = Mutex()
     private val _status = MutableStateFlow(SyncStatus())
     val status: StateFlow<SyncStatus> = _status
+
+    val gate = DrainGate { delay -> enqueue(ExistingWorkPolicy.REPLACE, delay) }
 
     suspend fun syncNow(): SyncResult {
         val asked = System.nanoTime()
@@ -53,13 +58,19 @@ class Syncer(private val context: Context, private val dao: JournalDao, private 
             if (BuildConfig.DEBUG) Log.i(LOG_TAG, "sync started after ${(started - asked) / 1_000_000}ms waiting")
             _status.value = _status.value.copy(running = true, failed = false)
             val result = try {
-                SyncDown(gateway, store).run { received, first ->
-                    _status.value = _status.value.copy(firstSyncReceived = if (first) received else null)
+                val wait = gate.waitMillis()
+                if (wait > 0) {
+                    SyncResult.Failed("too_many_requests", offline = false, retryAfterMillis = wait)
+                } else {
+                    SyncDown(gateway, store).run { received, first ->
+                        _status.value = _status.value.copy(firstSyncReceived = if (first) received else null)
+                    }
                 }
             } finally {
                 if (BuildConfig.DEBUG) Log.i(LOG_TAG, "sync ended after ${(System.nanoTime() - started) / 1_000_000}ms")
             }
             if (BuildConfig.DEBUG) Log.i(LOG_TAG, "sync result $result")
+            (result as? SyncResult.Failed)?.retryAfterMillis?.let(gate::slowDown)
             _status.value = SyncStatus(running = false, firstSyncReceived = null, failed = result is SyncResult.Failed && !result.offline)
             result
         }
@@ -79,19 +90,22 @@ class Syncer(private val context: Context, private val dao: JournalDao, private 
         return true
     }
 
-    fun kick() {
+    /** Something was written to the outbox (or may be waiting in it): make sure a drain will send it. */
+    fun kick() = gate.kick()
+
+    /** After a 429: the next drain, queued behind the one ending, starts once the wait is over. */
+    fun later(delayMillis: Long) = enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE, delayMillis)
+
+    private fun enqueue(policy: ExistingWorkPolicy, delayMillis: Long) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-        fun <W : CoroutineWorker> step(cls: Class<W>): OneTimeWorkRequest = OneTimeWorkRequest.Builder(cls)
+        val request = OneTimeWorkRequestBuilder<DrainWorker>()
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
             .addTag(TAG)
             .build()
-        WorkManager.getInstance(context)
-            .beginUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, step(TradesWorker::class.java))
-            .then(step(ScreenshotsWorker::class.java))
-            .then(step(ReviewsWorker::class.java))
-            .then(step(SyncDownWorker::class.java))
-            .enqueue()
+        if (BuildConfig.DEBUG) Log.i(LOG_TAG, "outbox enqueued ($policy, in ${delayMillis}ms)")
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
     }
 
     fun cancel() {
@@ -109,44 +123,32 @@ class Syncer(private val context: Context, private val dao: JournalDao, private 
     }
 }
 
-/** The outbox's steps. Each maps the run's end to WorkManager's: retry with backoff, or stop. */
-abstract class OutboxStep(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    protected val container get() = (applicationContext as JournalBuddyApp).container
-
-    abstract suspend fun step(outbox: Outbox): Drain
-
+/**
+ * The outbox worker: one [DrainRun], mapped to WorkManager's results. Created by name by WorkManager,
+ * so kept whole in the minified build.
+ */
+@Keep
+class DrainWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val c = container
+        val c = (applicationContext as JournalBuddyApp).container
         if (!c.session.hasToken()) return Result.failure()
-        val outbox = Outbox(c.gateway, c.store)
-        return when (step(outbox)) {
-            Drain.Done -> Result.success()
-            Drain.Retry -> Result.retry()
+        val run = DrainRun(
+            gate = c.syncer.gate,
+            outbox = Outbox(c.gateway, c.store),
+            checkOwner = { c.syncer.checkOwner { c.wipeJournal() } },
+            syncDown = { c.syncer.syncNow() },
+        )
+        val end = run.run()
+        if (BuildConfig.DEBUG) Log.i(Syncer.LOG_TAG, "outbox run ended: $end")
+        return when (end) {
+            DrainEnd.Done -> Result.success()
+            DrainEnd.Retry -> Result.retry()
             // The next sign-in kicks the outbox again.
-            Drain.SignedOut -> Result.failure()
+            DrainEnd.SignedOut -> Result.failure()
+            is DrainEnd.Later -> {
+                c.syncer.later(end.millis)
+                Result.success()
+            }
         }
-    }
-}
-
-class TradesWorker(context: Context, params: WorkerParameters) : OutboxStep(context, params) {
-    override suspend fun step(outbox: Outbox): Drain {
-        if (!container.syncer.checkOwner { container.wipeJournal() }) return Drain.Retry
-        return outbox.sendTrades()
-    }
-}
-
-class ScreenshotsWorker(context: Context, params: WorkerParameters) : OutboxStep(context, params) {
-    override suspend fun step(outbox: Outbox) = outbox.sendScreenshots()
-}
-
-class ReviewsWorker(context: Context, params: WorkerParameters) : OutboxStep(context, params) {
-    override suspend fun step(outbox: Outbox) = outbox.sendReviews()
-}
-
-class SyncDownWorker(context: Context, params: WorkerParameters) : OutboxStep(context, params) {
-    override suspend fun step(outbox: Outbox): Drain = when (val r = container.syncer.syncNow()) {
-        is SyncResult.Done -> Drain.Done
-        is SyncResult.Failed -> Drain.Retry
-        SyncResult.SignedOut -> Drain.SignedOut
     }
 }

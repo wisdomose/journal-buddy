@@ -25,7 +25,8 @@ interface SyncStore {
 /** How a sync ended. */
 sealed interface SyncResult {
     data class Done(val received: Int) : SyncResult
-    data class Failed(val reason: String, val offline: Boolean) : SyncResult
+    /** [retryAfterMillis]: the server answered 429 and asked for this wait before the next call. */
+    data class Failed(val reason: String, val offline: Boolean, val retryAfterMillis: Long? = null) : SyncResult
     data object SignedOut : SyncResult
 }
 
@@ -63,7 +64,7 @@ class SyncDown(private val gateway: Gateway, private val store: SyncStore, priva
                     }
                     return SyncResult.Failed(r.code ?: "http ${r.status}", offline = false)
                 }
-                is Outcome.Retry -> return SyncResult.Failed(r.reason, offline = r.connection)
+                is Outcome.Retry -> return SyncResult.Failed(r.reason, offline = r.connection, retryAfterMillis = r.retryAfterMillis)
                 is Outcome.Conflict -> return SyncResult.Failed("conflict", offline = false)
                 Outcome.SignedOut -> return SyncResult.SignedOut
             }
