@@ -2,7 +2,9 @@ package com.wisdomose.journalbuddy.data.journal
 
 import com.wisdomose.journalbuddy.data.db.ReviewEntity
 import com.wisdomose.journalbuddy.data.db.SyncState
+import com.wisdomose.journalbuddy.data.db.UploadState
 import com.wisdomose.journalbuddy.data.db.toEntity
+import com.wisdomose.journalbuddy.data.sync.localShot
 import com.wisdomose.journalbuddy.data.sync.review
 import com.wisdomose.journalbuddy.data.sync.trade
 import org.junit.Assert.assertFalse
@@ -35,6 +37,23 @@ class OfflineRulesTest {
         assertTrue(OfflineRules.canClose(synced))
         assertFalse(OfflineRules.canClose(closed))
         assertTrue(OfflineRules.canAddScreenshots(synced))
+    }
+
+    @Test
+    fun `offline, only screenshots that haven't synced can be relabelled or removed`() {
+        val uploaded = localShot("s1", "t1", "/x").copy(upload = UploadState.Ready)
+        val pending = localShot("s2", "t1", "/x")
+        assertFalse(OfflineRules.canEditScreenshot(synced, uploaded, online = false))
+        assertTrue(OfflineRules.canEditScreenshot(synced, pending, online = false))
+        assertTrue(OfflineRules.canEditScreenshot(madeOffline, uploaded, online = false))
+        assertTrue(OfflineRules.canEditScreenshot(synced, uploaded, online = true))
+    }
+
+    @Test
+    fun `offline, screenshots are reordered only on a trade made offline`() {
+        assertFalse(OfflineRules.canReorderScreenshots(synced, online = false))
+        assertTrue(OfflineRules.canReorderScreenshots(madeOffline, online = false))
+        assertTrue(OfflineRules.canReorderScreenshots(synced, online = true))
     }
 
     @Test

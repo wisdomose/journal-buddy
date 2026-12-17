@@ -137,13 +137,26 @@ class Journal(
         kick()
     }
 
-    suspend fun labelScreenshot(shot: ScreenshotEntity, label: String?) {
+    /**
+     * The §9 rule for a screenshot: offline, only one added offline and not uploaded yet, or any of a trade
+     * that hasn't synced, can be changed.
+     */
+    private suspend fun requireShotEditable(shot: ScreenshotEntity, online: Boolean, moving: Boolean = false) {
+        if (online) return
+        val trade = dao.tradeNow(shot.tradeId) ?: return
+        val ok = if (moving) OfflineRules.canReorderScreenshots(trade, online) else OfflineRules.canEditScreenshot(trade, shot, online)
+        if (!ok) throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
+    }
+
+    suspend fun labelScreenshot(shot: ScreenshotEntity, label: String?, online: Boolean) {
+        requireShotEditable(shot, online)
         dao.upsertScreenshots(listOf(shot.copy(timeframeLabel = label, dirty = shot.upload == UploadState.Ready || shot.dirty)))
         kick()
     }
 
     /** Moves a screenshot to [to] (0-based) among its trade's, shifting the others as the server does. */
-    suspend fun moveScreenshot(shot: ScreenshotEntity, to: Int) {
+    suspend fun moveScreenshot(shot: ScreenshotEntity, to: Int, online: Boolean) {
+        requireShotEditable(shot, online, moving = true)
         db.withTransaction {
             val list = dao.screenshotsNow(shot.tradeId).filter { !it.removed }.sortedBy { it.position }.toMutableList()
             val from = list.indexOfFirst { it.id == shot.id }
@@ -157,7 +170,8 @@ class Journal(
         kick()
     }
 
-    suspend fun removeScreenshot(shot: ScreenshotEntity) {
+    suspend fun removeScreenshot(shot: ScreenshotEntity, online: Boolean) {
+        requireShotEditable(shot, online)
         db.withTransaction {
             if (shot.upload == UploadState.Ready) {
                 dao.upsertScreenshots(listOf(shot.copy(removed = true)))

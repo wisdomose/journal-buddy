@@ -35,6 +35,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -93,6 +94,7 @@ private enum class Picker { Account, Pair, Setup, Risk }
 @Composable
 fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val vm = containerViewModel { LogTradeViewModel(it, request) }
+    val online by vm.online.collectAsStateWithLifecycle()
 
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var open by rememberSaveable { mutableStateOf<Section?>(null) }
@@ -171,7 +173,12 @@ fun LogTradeSheet(request: LogTradeRequest, onDismiss: () -> Unit, onSaved: () -
         null -> Unit
     }
     vm.shots.firstOrNull { it.id == taggingId }?.let { shot ->
-        ScreenshotTagSheet(shot, onSave = { vm.label(shot, it); taggingId = null }, onMove = { vm.move(shot, it) }, onDismiss = { taggingId = null })
+        ScreenshotTagSheet(
+            shot,
+            onSave = if (vm.canEditShot(shot, online)) ({ vm.label(shot, it); taggingId = null }) else null,
+            onMove = if (vm.canReorderShots(online)) ({ vm.move(shot, it) }) else null,
+            onDismiss = { taggingId = null },
+        )
     }
 }
 
@@ -363,10 +370,11 @@ private fun RulesChecklist(vm: LogTradeViewModel) {
 @Composable
 private fun ShotsAndNotes(vm: LogTradeViewModel, onTag: (Shot) -> Unit) {
     val container = appContainer()
+    val online by vm.online.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris -> if (uris.isNotEmpty()) vm.addPicked(uris) }
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            vm.shots.forEach { shot -> Thumbnail(shot, onClick = { onTag(shot) }, onRemove = { vm.remove(shot) }) }
+            vm.shots.forEach { shot -> Thumbnail(shot, onClick = { onTag(shot) }, onRemove = if (vm.canEditShot(shot, online)) ({ vm.remove(shot) }) else null) }
             Column(
                 Modifier.size(78.dp).border(1.dp, JbColors.border, RoundedCornerShape(8.dp)).clickable(role = Role.Button) {
                     val fake = container.pickImagesForTest

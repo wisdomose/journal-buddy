@@ -1,7 +1,9 @@
 package com.wisdomose.journalbuddy.data.journal
 
 import com.wisdomose.journalbuddy.data.db.ReviewEntity
+import com.wisdomose.journalbuddy.data.db.ScreenshotEntity
 import com.wisdomose.journalbuddy.data.db.TradeEntity
+import com.wisdomose.journalbuddy.data.db.UploadState
 
 /**
  * What can be done offline (PLAN.md §9, agreed with the owner): read everything; add a trade, close an
@@ -14,6 +16,13 @@ object OfflineRules {
 
     /** Add an exit that closes it: allowed offline for any open trade, synced or not. */
     fun canClose(trade: TradeEntity) = trade.status == "open"
+
+    /** Relabel or remove a screenshot: any of an unsynced trade, or one added offline that hasn't uploaded yet. */
+    fun canEditScreenshot(trade: TradeEntity, shot: ScreenshotEntity, online: Boolean) =
+        canEdit(trade, online) || shot.upload != UploadState.Ready
+
+    /** Reorder screenshots: moving one shifts the others, so only on a trade that can be edited. */
+    fun canReorderScreenshots(trade: TradeEntity, online: Boolean) = canEdit(trade, online)
 
     fun canAddScreenshots(@Suppress("UNUSED_PARAMETER") trade: TradeEntity) = true
 

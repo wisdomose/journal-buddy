@@ -100,9 +100,17 @@ class TradeDetailViewModel(c: AppContainer, val id: String) : JournalViewModel(c
         viewModelScope.launch { c.journal.addScreenshots(id, c.screenshotFiles.import(uris)) }
     }
 
-    fun label(shot: ScreenshotEntity, label: String?) = viewModelScope.launch { c.journal.labelScreenshot(shot, label) }
-    fun move(shot: ScreenshotEntity, by: Int) = viewModelScope.launch { c.journal.moveScreenshot(shot, (shot.position + by).coerceAtLeast(0)) }
-    fun remove(shot: ScreenshotEntity) = viewModelScope.launch { c.journal.removeScreenshot(shot) }
+    fun label(shot: ScreenshotEntity, label: String?) = refusable { c.journal.labelScreenshot(shot, label, online.value) }
+    fun move(shot: ScreenshotEntity, by: Int) = refusable { c.journal.moveScreenshot(shot, (shot.position + by).coerceAtLeast(0), online.value) }
+    fun remove(shot: ScreenshotEntity) = refusable { c.journal.removeScreenshot(shot, online.value) }
+
+    private fun refusable(block: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            block()
+        } catch (_: SaveRefused) {
+            refused = true
+        }
+    }
     fun dismiss(note: ConflictNoteEntity) = viewModelScope.launch { c.journal.dismissConflict(note) }
 
     fun close(trade: TradeDto, price: String, at: String, onDone: () -> Unit) = viewModelScope.launch {
@@ -209,8 +217,8 @@ fun TradeDetailScreen(id: String, onBack: () -> Unit) {
     tagging?.let { shot ->
         ScreenshotTagSheet(
             Shot(shot.id, shot.localPath, shot.remoteUrl, shot.timeframeLabel, existing = shot),
-            onSave = { vm.label(shot, it); tagging = null },
-            onMove = if (OfflineRules.canEdit(e, online)) ({ by -> vm.move(shot, by) }) else null,
+            onSave = if (OfflineRules.canEditScreenshot(e, shot, online)) ({ vm.label(shot, it); tagging = null }) else null,
+            onMove = if (OfflineRules.canReorderScreenshots(e, online)) ({ by -> vm.move(shot, by) }) else null,
             onDismiss = { tagging = null },
         )
     }

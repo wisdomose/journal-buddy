@@ -199,10 +199,13 @@ fun ChangeRiskSheet(vm: LogTradeViewModel, onDismiss: () -> Unit) {
 
 private val TIMEFRAMES = listOf("M1", "M5", "M15", "H1", "H4", "D1")
 
-/** `Sheet — Screenshot tag`: timeframe and moment, kept as one label ("M15 · Entry"); and its place in the order. */
+/**
+ * `Sheet — Screenshot tag`: timeframe and moment, kept as one label ("M15 · Entry"); and its place in the order.
+ * [onSave] null: the screenshot can't be changed (offline, already synced), so it is shown read-only.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ScreenshotTagSheet(shot: Shot, onSave: (String?) -> Unit, onMove: ((Int) -> Unit)?, onDismiss: () -> Unit) {
+fun ScreenshotTagSheet(shot: Shot, onSave: ((String?) -> Unit)?, onMove: ((Int) -> Unit)?, onDismiss: () -> Unit) {
     val moments = listOf(stringResource(R.string.moment_before), stringResource(R.string.moment_entry), stringResource(R.string.moment_exit), stringResource(R.string.moment_review))
     val parts = shot.label?.split(" · ").orEmpty()
     var timeframe by rememberSaveable(shot.id) { mutableStateOf(parts.firstOrNull { it in TIMEFRAMES }) }
@@ -213,12 +216,12 @@ fun ScreenshotTagSheet(shot: Shot, onSave: (String?) -> Unit, onMove: ((Int) -> 
         }
         SectionLabel(stringResource(R.string.tag_timeframe), indent = 0.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TIMEFRAMES.forEach { tf -> BoxChip(tf, timeframe == tf, { timeframe = if (timeframe == tf) null else tf }, Modifier.weight(1f)) }
+            TIMEFRAMES.forEach { tf -> BoxChip(tf, timeframe == tf, { if (onSave != null) timeframe = if (timeframe == tf) null else tf }, Modifier.weight(1f)) }
         }
         SectionLabel(stringResource(R.string.tag_moment), indent = 0.dp)
         moments.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { m -> BoxChip(m, moment == m, { moment = if (moment == m) null else m }, Modifier.weight(1f)) }
+                row.forEach { m -> BoxChip(m, moment == m, { if (onSave != null) moment = if (moment == m) null else m }, Modifier.weight(1f)) }
             }
         }
         if (onMove != null) {
@@ -227,7 +230,7 @@ fun ScreenshotTagSheet(shot: Shot, onSave: (String?) -> Unit, onMove: ((Int) -> 
                 SmallButton(stringResource(R.string.tag_move_later), { onMove(1) }, modifier = Modifier.weight(1f))
             }
         }
-        PrimaryButton(stringResource(R.string.tag_save), onClick = { onSave(listOfNotNull(timeframe, moment).joinToString(" · ").ifEmpty { null }) })
+        if (onSave != null) PrimaryButton(stringResource(R.string.tag_save), onClick = { onSave(listOfNotNull(timeframe, moment).joinToString(" · ").ifEmpty { null }) })
     }
 }
 

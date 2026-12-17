@@ -25,6 +25,8 @@ import com.wisdomose.journalbuddy.calc.TradeMath
 import com.wisdomose.journalbuddy.data.UuidV7
 import com.wisdomose.journalbuddy.data.db.Meta
 import com.wisdomose.journalbuddy.data.db.ScreenshotEntity
+import com.wisdomose.journalbuddy.data.db.TradeEntity
+import com.wisdomose.journalbuddy.data.journal.OfflineRules
 import com.wisdomose.journalbuddy.data.journal.SaveRefused
 import com.wisdomose.journalbuddy.data.journal.ScreenshotFiles
 import com.wisdomose.journalbuddy.ui.main.JournalViewModel
@@ -68,6 +70,8 @@ class LogTradeViewModel(c: AppContainer, private val request: LogTradeRequest) :
     val editing: Boolean get() = request.editId != null
     private val tradeId: String = request.editId ?: UuidV7.new()
     private var original: TradeDto? = null
+    /** The trade being edited, as stored: whether it has synced decides what can change offline (§9). */
+    private var stored: TradeEntity? = null
 
     var accountId by mutableStateOf<String?>(null)
     var instrumentId by mutableStateOf<String?>(null)
@@ -115,6 +119,7 @@ class LogTradeViewModel(c: AppContainer, private val request: LogTradeRequest) :
                 accounts = dao.accounts().first().map { it.body }.filter { !it.archived }
                 instruments = dao.instruments().first().map { it.body }
                 setups = dao.setups().first().map { it.body }.filter { !it.archived }
+                stored = request.editId?.let { dao.tradeNow(it) }
                 val source = (request.editId ?: request.copyOf)?.let { dao.tradeNow(it)?.body }
                 if (source != null) fill(source, copy = request.copyOf != null)
                 else {
@@ -290,6 +295,15 @@ class LogTradeViewModel(c: AppContainer, private val request: LogTradeRequest) :
         }
     }
 
+    /** A screenshot the trade already had can't be relabelled or removed offline once it has synced (§9). */
+    fun canEditShot(shot: Shot, online: Boolean): Boolean {
+        val trade = stored ?: return true
+        val existing = shot.existing ?: return true
+        return OfflineRules.canEditScreenshot(trade, existing, online)
+    }
+
+    fun canReorderShots(online: Boolean): Boolean = stored?.let { OfflineRules.canReorderScreenshots(it, online) } ?: true
+
     fun label(shot: Shot, label: String?) {
         val i = shots.indexOfFirst { it.id == shot.id }
         if (i >= 0) shots[i] = shots[i].copy(label = label)
@@ -352,10 +366,10 @@ class LogTradeViewModel(c: AppContainer, private val request: LogTradeRequest) :
                 // Screenshots: removals, labels and order of the ones it had, then the new ones, last.
                 val kept = shots.mapNotNull { it.existing?.let { e -> it to e } }
                 val keptIds = kept.map { it.second.id }.toSet()
-                dao.screenshotsNow(tradeId).filter { !it.removed && it.id !in keptIds }.forEach { c.journal.removeScreenshot(it) }
+                dao.screenshotsNow(tradeId).filter { !it.removed && it.id !in keptIds }.forEach { c.journal.removeScreenshot(it, online.value) }
                 kept.forEachIndexed { i, (shot, e) ->
-                    if (shot.label != e.timeframeLabel) c.journal.labelScreenshot(dao.screenshotNow(e.id) ?: e, shot.label)
-                    if (e.position != i) c.journal.moveScreenshot(dao.screenshotNow(e.id) ?: e, i)
+                    if (shot.label != e.timeframeLabel) c.journal.labelScreenshot(dao.screenshotNow(e.id) ?: e, shot.label, online.value)
+                    if (e.position != i) c.journal.moveScreenshot(dao.screenshotNow(e.id) ?: e, i, online.value)
                 }
                 val drafts = shots.mapNotNull { s -> s.draft?.copy(label = s.label) }
                 if (drafts.isNotEmpty()) c.journal.addScreenshots(tradeId, drafts)
