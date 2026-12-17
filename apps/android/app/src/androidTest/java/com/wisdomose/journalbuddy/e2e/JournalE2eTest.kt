@@ -185,8 +185,8 @@ class JournalE2eTest : E2eTest() {
         click("log-save")
         click("tab-trades")
         waitTag("not-synced")
-        assertEquals(0, user.trades().size)
 
+        // The server can only be asked once the emulator is back online; the test reaches it over the same network.
         network(on = true)
         waitGone(hasTestTag("not-synced"), timeout = 120_000)
         eventually(what = "the trade on the server") { user.trades().size == 1 }
@@ -209,6 +209,7 @@ class JournalE2eTest : E2eTest() {
         click("trade-actions")
         clickText(s(R.string.action_edit))
         waitTag("log-trade-sheet")
+        clickText(s(R.string.log_shots_notes))
         type("log-notes", "from the phone")
         click("log-save")
 

@@ -116,7 +116,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
           disable-animations: true
           working-directory: apps/android
-          script: ./gradlew --no-daemon -PtestBuildType=e2e connectedE2eAndroidTest
+          script: |
+            sh ../../.github/scripts/wait-for-validated-network.sh
+            ./gradlew --no-daemon -PtestBuildType=e2e connectedE2eAndroidTest
 
       - name: Upload the API log and test reports
         if: always()

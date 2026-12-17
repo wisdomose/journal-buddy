@@ -98,14 +98,26 @@ abstract class E2eTest {
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.performScrollToIfPossible() =
         apply { try { performScrollTo() } catch (_: AssertionError) { } }
 
-    /** Polls something outside the UI (the API, the database) until it holds. */
+    /**
+     * Polls something outside the UI (the API, the database) until it holds. It waits through the Compose test
+     * clock, not Thread.sleep: the app's effects (the sync on open among them) resume on this thread, and sleeping
+     * here starved them, so a sync whose request had already finished never completed.
+     */
     protected fun eventually(timeout: Long = 60_000, what: String, check: () -> Boolean) {
-        val until = System.currentTimeMillis() + timeout
-        while (System.currentTimeMillis() < until) {
-            if (runCatching(check).getOrDefault(false)) return
-            Thread.sleep(500)
+        var nextCheck = 0L
+        var held = false
+        try {
+            compose.waitUntil(timeout) {
+                val now = System.currentTimeMillis()
+                if (now >= nextCheck) {
+                    held = runCatching(check).getOrDefault(false)
+                    nextCheck = now + 500
+                }
+                held
+            }
+        } catch (e: ComposeTimeoutException) {
+            throw AssertionError("Timed out waiting for $what", e)
         }
-        throw AssertionError("Timed out waiting for $what")
     }
 
     /** Wi-Fi and mobile data together: off is what "offline" means to the app's NetworkMonitor. */
