@@ -14,6 +14,7 @@ import com.wisdomose.journalbuddy.data.session.KeystoreKey
 import com.wisdomose.journalbuddy.data.session.SessionStore
 import com.wisdomose.journalbuddy.data.session.TokenSealer
 import com.wisdomose.journalbuddy.data.sync.RetrofitGateway
+import com.wisdomose.journalbuddy.data.journal.TradeEdits
 import com.wisdomose.journalbuddy.data.sync.Syncer
 import com.wisdomose.journalbuddy.passkey.PasskeyManager
 
@@ -29,7 +30,7 @@ class AppContainer(private val context: Context) {
     val store = RoomStore(database)
     val gateway = RetrofitGateway(http.trades, http.screenshots, http.reviews, http.sync, http.fxRates, http.me, http.storage)
     val syncer = Syncer(context, database.dao(), gateway, store)
-    val journal = Journal(database, kick = syncer::kick)
+    val journal = Journal(database, kick = syncer::kick, edits = TradeEdits(gateway, store) { syncer.syncNow() })
     val screenshotFiles = ScreenshotFiles(context)
     val online = OnlineActions(http, database.dao(), syncer)
 

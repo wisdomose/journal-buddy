@@ -122,12 +122,24 @@ class TradeDetailViewModel(c: AppContainer, val id: String) : JournalViewModel(c
         }
     }
 
+    /** Why the last delete didn't go through; shown in the delete dialog. */
+    var deleteProblem by mutableStateOf<Int?>(null)
+    var deleting by mutableStateOf(false); private set
+
     fun delete(trade: TradeEntity, onDone: () -> Unit) = viewModelScope.launch {
+        deleteProblem = null
+        deleting = true
         try {
             c.journal.deleteTrade(trade, online.value)
             onDone()
-        } catch (_: SaveRefused) {
-            refused = true
+        } catch (e: SaveRefused) {
+            deleteProblem = when (e.reason) {
+                SaveRefused.Reason.ReadOnlyOffline, SaveRefused.Reason.Offline -> R.string.offline_title
+                SaveRefused.Reason.ChangedElsewhere -> R.string.trade_changed_elsewhere
+                else -> R.string.action_failed
+            }
+        } finally {
+            deleting = false
         }
     }
 }
@@ -210,8 +222,9 @@ fun TradeDetailScreen(id: String, onBack: () -> Unit) {
             onDismiss = { deleting = false }, icon = JbIcons.trash2, iconTint = JbColors.loss, iconBackground = JbColors.errBg,
             title = stringResource(R.string.delete_trade_title), body = stringResource(R.string.delete_trade_body),
         ) {
-            DangerButton(stringResource(R.string.delete_trade), onClick = { vm.delete(e) { deleting = false; onBack() } })
-            SecondaryButton(stringResource(R.string.cancel), onClick = { deleting = false })
+            vm.deleteProblem?.let { Text(stringResource(it), style = text(13, color = JbColors.loss)) }
+            DangerButton(stringResource(R.string.delete_trade), onClick = { vm.delete(e) { deleting = false; onBack() } }, busy = vm.deleting)
+            SecondaryButton(stringResource(R.string.cancel), onClick = { deleting = false; vm.deleteProblem = null })
         }
     }
     tagging?.let { shot ->

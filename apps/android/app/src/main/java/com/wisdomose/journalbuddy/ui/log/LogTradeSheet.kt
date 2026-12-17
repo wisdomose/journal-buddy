@@ -196,6 +196,8 @@ private fun ErrorBanner(error: LogError) {
         LogError.ReadOnlyOffline -> R.string.log_save_failed to R.string.log_read_only_offline
         LogError.NoAccount -> R.string.log_save_failed to R.string.log_no_account_title
         LogError.NoInstrument -> R.string.log_save_failed to R.string.log_pick_pair
+        LogError.Offline -> R.string.log_save_failed to R.string.offline_title
+        LogError.ChangedElsewhere -> R.string.log_save_failed to R.string.trade_changed_elsewhere
         LogError.SaveFailed -> R.string.log_save_failed to R.string.try_again
         LogError.ShotsFailed -> R.string.log_shots_failed to R.string.try_again
     }

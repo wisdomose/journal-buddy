@@ -51,7 +51,7 @@ import java.time.temporal.ChronoUnit
 data class Shot(val id: String, val path: String?, val url: String?, val label: String?, val existing: ScreenshotEntity? = null, val draft: ScreenshotFiles.Imported? = null)
 
 /** Why the last save or screenshot pick didn't go through. */
-enum class LogError { LoadFailed, ReadOnlyOffline, NoAccount, NoInstrument, SaveFailed, ShotsFailed }
+enum class LogError { LoadFailed, ReadOnlyOffline, NoAccount, NoInstrument, Offline, ChangedElsewhere, SaveFailed, ShotsFailed }
 
 /**
  * Log trade (PLAN.md §1, §8): the form, the risk line worked out as it is typed (calc/Preview.kt, with the
@@ -381,6 +381,9 @@ class LogTradeViewModel(c: AppContainer, private val request: LogTradeRequest) :
                     SaveRefused.Reason.ReadOnlyOffline -> LogError.ReadOnlyOffline
                     SaveRefused.Reason.NoAccount -> LogError.NoAccount
                     SaveRefused.Reason.NoInstrument -> LogError.NoInstrument
+                    SaveRefused.Reason.Offline -> LogError.Offline
+                    SaveRefused.Reason.ChangedElsewhere -> LogError.ChangedElsewhere
+                    SaveRefused.Reason.Failed -> LogError.SaveFailed
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Saving the trade failed", e)

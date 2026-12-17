@@ -27,9 +27,30 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-/** Why a trade couldn't be saved on the phone. */
+/** Why a change couldn't be saved. The last three come from the server, for a synced trade ([TradeEdits]). */
 class SaveRefused(val reason: Reason) : Exception(reason.name) {
-    enum class Reason { NoAccount, NoInstrument, ReadOnlyOffline }
+    enum class Reason { NoAccount, NoInstrument, ReadOnlyOffline, Offline, ChangedElsewhere, Failed }
+}
+
+/**
+ * Where a change to a trade goes (PLAN.md §9). A trade made on the phone that the server hasn't had
+ * yet, and closing any trade, go through the outbox (both are allowed offline). Editing or deleting a
+ * trade the server has calls the API directly, and only online.
+ */
+object TradeRoute {
+    enum class Way { Outbox, Api, ReadOnlyOffline }
+
+    fun save(existing: TradeEntity?, online: Boolean, closingOnly: Boolean): Way = when {
+        existing == null || existing.localOnly || closingOnly -> Way.Outbox
+        !online -> Way.ReadOnlyOffline
+        else -> Way.Api
+    }
+
+    fun delete(trade: TradeEntity, online: Boolean): Way = when {
+        trade.localOnly -> Way.Outbox
+        !online -> Way.ReadOnlyOffline
+        else -> Way.Api
+    }
 }
 
 /**
@@ -69,6 +90,8 @@ object TradeDeletion {
 class Journal(
     private val db: JournalDatabase,
     private val kick: () -> Unit,
+    /** Edits and deletes of synced trades, straight to the API. */
+    private val edits: TradeEdits,
     private val now: () -> Instant = { Instant.now() },
 ) {
     private val dao = db.dao()
@@ -92,7 +115,11 @@ class Journal(
      */
     suspend fun saveTrade(id: String, put: PutTradeDto, online: Boolean, closingOnly: Boolean = false): TradeDto {
         val existing = dao.tradeNow(id)
-        if (existing != null && !closingOnly && !OfflineRules.canEdit(existing, online)) throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
+        when (TradeRoute.save(existing, online, closingOnly)) {
+            TradeRoute.Way.ReadOnlyOffline -> throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
+            TradeRoute.Way.Api -> return edits.put(existing!!, put).orThrow()!!
+            TradeRoute.Way.Outbox -> Unit
+        }
         val account = dao.accountNow(put.accountId)?.body ?: throw SaveRefused(SaveRefused.Reason.NoAccount)
         val instrument = dao.instrumentNow(put.instrumentId)?.body ?: throw SaveRefused(SaveRefused.Reason.NoInstrument)
         val setup = put.setupId?.let { dao.setupNow(it)?.body }
@@ -128,7 +155,12 @@ class Journal(
     }
 
     suspend fun deleteTrade(trade: TradeEntity, online: Boolean) {
-        if (!OfflineRules.canDelete(trade, online)) throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
+        val latest = dao.tradeNow(trade.id) ?: return
+        when (TradeRoute.delete(latest, online)) {
+            TradeRoute.Way.ReadOnlyOffline -> throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
+            TradeRoute.Way.Api -> { edits.delete(latest).orThrow(); return }
+            TradeRoute.Way.Outbox -> Unit
+        }
         val queued = db.withTransaction {
             val current = dao.tradeNow(trade.id) ?: return@withTransaction false
             val shots = dao.screenshotsNow(trade.id)
@@ -143,6 +175,14 @@ class Journal(
             plan.queue != null
         }
         if (queued) kick()
+    }
+
+    /** The server's trade, or the reason it wasn't saved. */
+    private fun TradeEdit.orThrow(): TradeDto? = when (this) {
+        is TradeEdit.Ok -> trade
+        TradeEdit.Offline -> throw SaveRefused(SaveRefused.Reason.Offline)
+        TradeEdit.ChangedElsewhere -> throw SaveRefused(SaveRefused.Reason.ChangedElsewhere)
+        is TradeEdit.Failed -> throw SaveRefused(SaveRefused.Reason.Failed)
     }
 
     /** Screenshots copied into the app's storage ([ScreenshotFiles]); each goes last, in the order picked. */

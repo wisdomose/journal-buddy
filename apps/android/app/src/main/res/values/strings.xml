@@ -128,6 +128,7 @@
     <string name="try_again">Try again</string>
     <string name="load_failed">Couldn\'t load this.</string>
     <string name="action_failed">That didn\'t work. Try again.</string>
+    <string name="trade_changed_elsewhere">Changed elsewhere</string>
     <string name="changed_elsewhere">This changed somewhere else. Pull to refresh and try again.</string>
     <string name="offline_title">You\'re offline</string>
     <string name="offline_saves_here">New trades save on this phone and sync later.</string>

@@ -6,6 +6,7 @@ import com.wisdomose.journalbuddy.api.models.FxRateDto
 import com.wisdomose.journalbuddy.api.models.ScreenshotDto
 import com.wisdomose.journalbuddy.api.models.SyncDto
 import com.wisdomose.journalbuddy.api.models.TradeDto
+import com.wisdomose.journalbuddy.data.journal.SyncedTradeStore
 import com.wisdomose.journalbuddy.data.sync.OutboxStore
 import com.wisdomose.journalbuddy.data.sync.PagePlan
 import com.wisdomose.journalbuddy.data.sync.SyncPage
@@ -45,7 +46,7 @@ fun TradeDto.toEntity(sync: SyncState, localOnly: Boolean) = TradeEntity(
 )
 
 /** The Room side of the sync and the outbox: every multi-row change runs in one transaction. */
-class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore {
+class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore, SyncedTradeStore {
     private val dao = db.dao()
 
     // ---- Sync ----
@@ -91,6 +92,10 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore {
      * this phone is still sending, and a file this phone picked is kept so it shows offline.
      */
     private suspend fun storeServerTrade(trade: TradeDto) {
+        // An answer older than the copy already here (a write that was on its way while the trade was
+        // edited directly) doesn't replace it.
+        val here = dao.tradeNow(trade.id)
+        if (here != null && here.sync == SyncState.Synced && here.version > trade.version) return
         dao.upsertTrades(listOf(trade.toEntity(SyncState.Synced, localOnly = false)))
         val local = dao.screenshotsNow(trade.id).associateBy { it.id }
         val server = trade.screenshots.filter { it.status == ScreenshotDto.Status.ready }
@@ -184,6 +189,20 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore {
     }
 
     override suspend fun trade(id: String): TradeEntity? = dao.tradeNow(id)
+
+    // ---- Synced trades edited directly (TradeEdits) ----
+
+    override suspend fun tradeSaved(server: TradeDto) = db.withTransaction {
+        dao.deleteUnsentWritesFor(listOf(server.id))
+        storeServerTrade(server)
+    }
+
+    override suspend fun tradeSaveConflict(tradeId: String, local: String, server: TradeDto?) = db.withTransaction {
+        dao.upsertConflictNote(ConflictNoteEntity(tradeId = tradeId, createdAtMillis = System.currentTimeMillis(), local = local))
+        if (server == null) return@withTransaction
+        dao.deleteUnsentWritesFor(listOf(tradeId))
+        if (server.deletedAt == null) storeServerTrade(server) else dropTrades(listOf(tradeId))
+    }
 
     override suspend fun screenshotsToSend(): List<ScreenshotEntity> = dao.screenshotsToSend()
 

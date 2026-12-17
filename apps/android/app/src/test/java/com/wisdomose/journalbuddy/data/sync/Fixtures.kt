@@ -80,7 +80,7 @@ fun screenshotDto(id: String, tradeId: String, position: Long = 0) = ScreenshotD
 )
 
 /** An in-memory [OutboxStore] and [SyncStore] doing what [com.wisdomose.journalbuddy.data.db.RoomStore] does. */
-class FakeStore : OutboxStore, SyncStore {
+class FakeStore : OutboxStore, SyncStore, com.wisdomose.journalbuddy.data.journal.SyncedTradeStore {
     val trades = linkedMapOf<String, TradeEntity>()
     val outbox = mutableListOf<OutboxEntity>()
     val notes = mutableListOf<Pair<String, String>>()
@@ -143,6 +143,18 @@ class FakeStore : OutboxStore, SyncStore {
         if (server != null) trades[server.id] = server.toEntity(SyncState.Synced, localOnly = false) else trades.remove(write.entityId)
     }
 
+    override suspend fun tradeSaved(server: TradeDto) {
+        outbox.removeAll { it.entityId == server.id && it.state != WriteState.Sent }
+        trades[server.id] = server.toEntity(SyncState.Synced, localOnly = false)
+    }
+
+    override suspend fun tradeSaveConflict(tradeId: String, local: String, server: TradeDto?) {
+        notes += tradeId to local
+        if (server == null) return
+        outbox.removeAll { it.entityId == tradeId && it.state != WriteState.Sent }
+        trades[tradeId] = server.toEntity(SyncState.Synced, localOnly = false)
+    }
+
     override suspend fun tradeGone(tradeId: String) {
         trades.remove(tradeId)
         outbox.removeAll { it.entityId == tradeId }
@@ -195,7 +207,8 @@ class FakeGateway : Gateway {
         calls += "PUT /trades/$id If-Match=$ifMatch clientUpdatedAt=${body.clientUpdatedAt}"
         return putTrade.invoke(id, body, ifMatch)
     }
-    override suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit> { calls += "DELETE /trades/$id If-Match=$ifMatch"; return Outcome.Ok(Unit) }
+    var deleteTrade: (String, Long?) -> Outcome<Unit> = { _, _ -> Outcome.Ok(Unit) }
+    override suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit> { calls += "DELETE /trades/$id If-Match=$ifMatch"; return deleteTrade.invoke(id, ifMatch) }
     override suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto): Outcome<ScreenshotUploadDto> {
         calls += "upload-url ${request.id}"
         return uploadUrl.invoke(request)

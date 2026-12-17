@@ -6,6 +6,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wisdomose.journalbuddy.api.models.PutDailyReviewDto
 import com.wisdomose.journalbuddy.api.models.TradeDto
 import com.wisdomose.journalbuddy.data.journal.Journal
+import com.wisdomose.journalbuddy.data.journal.SaveRefused
+import com.wisdomose.journalbuddy.data.journal.TradeEdits
+import com.wisdomose.journalbuddy.data.sync.Outcome
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,7 +70,26 @@ class RoomStoreOutboxTest {
         assertTrue(dao.writesFor("2026-12-15").isEmpty())
     }
 
-    private val journal = Journal(db, kick = {})
+    /** The server, for the direct edits and deletes of synced trades (issue #5); nothing else is called. */
+    private inner class Server : com.wisdomose.journalbuddy.data.sync.Gateway {
+        var delete: Outcome<Unit> = Outcome.Ok(Unit)
+        var put: Outcome<TradeDto> = Outcome.Retry("unset")
+        val calls = mutableListOf<String>()
+        override suspend fun putTrade(id: String, body: com.wisdomose.journalbuddy.api.models.PutTradeDto, ifMatch: Long?): Outcome<TradeDto> { calls += "PUT $id $ifMatch"; return put }
+        override suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit> { calls += "DELETE $id $ifMatch"; return delete }
+        override suspend fun uploadUrl(tradeId: String, request: com.wisdomose.journalbuddy.api.models.ScreenshotUploadRequestDto) = error("not used")
+        override suspend fun putBytes(url: String, file: java.io.File, contentType: String) = error("not used")
+        override suspend fun confirmScreenshot(tradeId: String, id: String) = error("not used")
+        override suspend fun updateScreenshot(tradeId: String, id: String, label: String?, position: Long?) = error("not used")
+        override suspend fun deleteScreenshot(tradeId: String, id: String) = error("not used")
+        override suspend fun putReview(date: String, body: PutDailyReviewDto, ifMatch: Long?) = error("not used")
+        override suspend fun sync(since: String?) = error("not used")
+        override suspend fun fxRates(from: String, to: String) = error("not used")
+        override suspend fun me() = error("not used")
+    }
+
+    private val server = Server()
+    private val journal = Journal(db, kick = {}, edits = TradeEdits(server, store) {})
 
     @Test fun aFailedWriteCannotBeClaimed() = runBlocking {
         val w = write()
@@ -123,18 +145,49 @@ class RoomStoreOutboxTest {
         assertTrue(dao.writesFor("t1").isEmpty())
     }
 
-    @Test fun deletingASyncedTradeLeavesASentWriteAlone() = runBlocking {
+    @Test fun deletingASyncedTradeCallsTheServerAndDropsItWithItsWrites() = runBlocking {
         dao.upsertTrades(listOf(trade("t1", 4).toEntity(SyncState.Pending, localOnly = false)))
-        val put = dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = 4, createdAtMillis = 1))
-        store.claim(dao.writeNow(put)!!)
-        dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = 4, createdAtMillis = 2))
+        dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = 4, createdAtMillis = 1))
 
         journal.deleteTrade(dao.tradeNow("t1")!!, online = true)
 
-        val rows = dao.writesFor("t1")
-        assertEquals(listOf(put), rows.filter { it.kind == WriteKind.TradePut }.map { it.seq })
-        assertEquals(4L, rows.single { it.kind == WriteKind.TradeDelete }.baseVersion)
-        assertFalse(rows.any { it.kind == WriteKind.TradePut && it.state == WriteState.Pending })
+        assertEquals(listOf("DELETE t1 4"), server.calls)
+        assertNull(dao.tradeNow("t1"))
+        assertTrue(dao.writesFor("t1").isEmpty())
+    }
+
+    @Test fun deletingASyncedTradeOfflineQueuesNothing() = runBlocking {
+        dao.upsertTrades(listOf(trade("t1", 4).toEntity(SyncState.Synced, localOnly = false)))
+        server.delete = Outcome.Retry("timeout", connection = true)
+
+        val reason = try { journal.deleteTrade(dao.tradeNow("t1")!!, online = true); null } catch (e: SaveRefused) { e.reason }
+
+        assertEquals(SaveRefused.Reason.Offline, reason)
+        assertEquals(SyncState.Synced, dao.tradeNow("t1")!!.sync)
+        assertTrue(dao.outboxNow().isEmpty())
+    }
+
+    @Test fun anEditedTradeDropsUnsentWritesAndKeepsOneOnItsWay() = runBlocking {
+        dao.upsertTrades(listOf(trade("t1", 4).toEntity(SyncState.Pending, localOnly = false)))
+        val sent = dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = 4, createdAtMillis = 1))
+        store.claim(dao.writeNow(sent)!!)
+        dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = 4, createdAtMillis = 2))
+
+        store.tradeSaved(trade("t1", 6))
+
+        assertEquals(listOf(sent), dao.writesFor("t1").map { it.seq })
+        assertEquals(6, dao.tradeNow("t1")!!.version)
+        // The write on its way comes back with an older version: it doesn't replace the edit.
+        store.tradeConfirmed(dao.writeNow(sent)!!, trade("t1", 5))
+        assertEquals(6, dao.tradeNow("t1")!!.version)
+        assertTrue(dao.writesFor("t1").isEmpty())
+    }
+
+    @Test fun aConflictOnAnEditKeepsTheNoteAndTheServerCopy() = runBlocking {
+        dao.upsertTrades(listOf(trade("t1", 4).toEntity(SyncState.Synced, localOnly = false)))
+        store.tradeSaveConflict("t1", "{\"notes\":\"mine\"}", trade("t1", 7))
+        assertEquals(7, dao.tradeNow("t1")!!.version)
+        assertEquals(1, db.query("SELECT * FROM conflict_notes WHERE tradeId = 't1'", null).use { it.count })
     }
 
     private fun trade(id: String, version: Long) = TradeDto(

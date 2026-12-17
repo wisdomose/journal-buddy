@@ -7,6 +7,8 @@ import com.wisdomose.journalbuddy.data.db.SyncState
 import com.wisdomose.journalbuddy.data.db.TradeEntity
 import com.wisdomose.journalbuddy.data.db.UploadState
 import com.wisdomose.journalbuddy.data.db.toEntity
+import com.wisdomose.journalbuddy.data.sync.FakeGateway
+import com.wisdomose.journalbuddy.data.sync.FakeStore
 import com.wisdomose.journalbuddy.data.sync.localShot
 import com.wisdomose.journalbuddy.data.sync.trade
 import kotlinx.coroutines.test.runTest
@@ -38,7 +40,7 @@ class JournalScreenshotsTest {
             override fun createInvalidationTracker(): InvalidationTracker = error("not used")
             override fun clearAllTables() = Unit
         }
-        val journal = Journal(db, kick = { kicks++ })
+        val journal = Journal(db, kick = { kicks++ }, edits = TradeEdits(FakeGateway(), FakeStore()) {})
         val writes get() = calls.filter { it != "tradeNow" }
     }
 
