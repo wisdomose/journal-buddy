@@ -12,6 +12,7 @@ import com.wisdomose.journalbuddy.data.db.ConflictNoteEntity
 import com.wisdomose.journalbuddy.data.db.JournalDatabase
 import com.wisdomose.journalbuddy.data.db.OutboxEntity
 import com.wisdomose.journalbuddy.data.db.ReviewEntity
+import com.wisdomose.journalbuddy.data.db.ReviewNoteEntity
 import com.wisdomose.journalbuddy.data.db.ScreenshotEntity
 import com.wisdomose.journalbuddy.data.db.SyncState
 import com.wisdomose.journalbuddy.data.db.TradeEntity
@@ -288,6 +289,23 @@ class Journal(
     }
 
     suspend fun dismissConflict(note: ConflictNoteEntity) = dao.deleteConflictNote(note.id)
+
+    /**
+     * Keeps the server's review of a day read on the review screen, so a later edit goes up against its
+     * version. A review with a change still waiting on this phone is left alone: that change goes up
+     * first, and a 409 settles it (§9).
+     */
+    suspend fun keepServerReview(server: DailyReviewDto) {
+        if (!server.exists) return
+        db.withTransaction {
+            val current = dao.reviewNow(server.date)
+            if (current != null && current.sync != SyncState.Synced) return@withTransaction
+            if (dao.unsentWrite(server.date, WriteKind.ReviewPut) != null) return@withTransaction
+            dao.upsertReviews(listOf(ReviewEntity(server.date, server, SyncState.Synced, localOnly = false)))
+        }
+    }
+
+    suspend fun dismissReviewNote(note: ReviewNoteEntity) = dao.deleteReviewNote(note.id)
 
     /** Trades, reviews and screenshots that exist only on this phone, for the sign-out warning. */
     suspend fun unsyncedTrades(): List<TradeEntity> = dao.unsyncedTradesNow()

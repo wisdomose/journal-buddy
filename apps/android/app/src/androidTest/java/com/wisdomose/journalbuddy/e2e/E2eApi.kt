@@ -100,18 +100,18 @@ object E2eApi {
         fun instrument(symbol: String): String =
             get("/instruments").array.first { it.jsonObject["symbol"]!!.jsonPrimitive.content == symbol }.jsonObject["id"]!!.jsonPrimitive.content
 
-        /** An open EURUSD long, 1.20 lots, opened two hours ago with no setup (risk 0.5%). */
-        fun openTrade(accountId: String, notes: String? = null): String {
+        /** An open EURUSD long, 1.20 lots, opened two hours ago by default with no setup (risk 0.5%). */
+        fun openTrade(accountId: String, notes: String? = null, openedAgo: java.time.Duration = java.time.Duration.ofHours(2)): String {
             val id = UuidV7.new()
-            put("/trades/$id", tradeBody(accountId, instrument("EURUSD"), notes))
+            put("/trades/$id", tradeBody(accountId, instrument("EURUSD"), notes, openedAgo))
             return id
         }
 
-        fun tradeBody(accountId: String, instrumentId: String, notes: String? = null) = buildJsonObject {
+        fun tradeBody(accountId: String, instrumentId: String, notes: String? = null, openedAgo: java.time.Duration = java.time.Duration.ofHours(2)) = buildJsonObject {
             put("accountId", accountId); put("instrumentId", instrumentId); put("direction", "long")
             put("entryPrice", "1.08450"); put("stopPrice", "1.08290"); put("targetPrice", "1.08866")
             put("size", "1.20"); put("riskMode", "pct"); put("riskValue", "0.5")
-            put("openedAt", Instant.now().minus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS).toString())
+            put("openedAt", Instant.now().minus(openedAgo).truncatedTo(ChronoUnit.SECONDS).toString())
             put("exits", JsonArray(emptyList()))
             if (notes != null) put("notes", notes)
             put("clientUpdatedAt", Instant.now().toString())

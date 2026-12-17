@@ -228,6 +228,27 @@
     <string name="calendar_green_days">Green days</string>
     <string name="calendar_reviews">Reviews</string>
     <string name="calendar_offline_empty">Connect once to see this month.</string>
+    <string name="calendar_open_review">Review</string>
+
+    <!-- Daily review -->
+    <string name="review_before">Before</string>
+    <string name="review_after">After</string>
+    <string name="review_trades">Trades</string>
+    <string name="review_bias">Bias and key levels</string>
+    <string name="review_news">News today</string>
+    <string name="review_limits">Max trades / max loss</string>
+    <string name="review_went_well">What went well?</string>
+    <string name="review_went_wrong">What went wrong?</string>
+    <string name="review_do_differently">One thing to do differently tomorrow</string>
+    <string name="review_felt">How you felt</string>
+    <string name="review_sleep">Sleep</string>
+    <string name="review_focus">Focus</string>
+    <string name="review_patience">Patience</string>
+    <string name="review_placeholder">Tap to write…</string>
+    <string name="review_mark">Mark reviewed</string>
+    <string name="review_done">Reviewed</string>
+    <string name="review_no_trades">No trades</string>
+    <string name="review_note_line">%1$s: %2$s</string>
 
     <!-- More, folders -->
     <string name="more_folders">Folders</string>

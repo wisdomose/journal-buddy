@@ -66,6 +66,7 @@ import com.wisdomose.journalbuddy.ui.log.LogTradeSheet
 import com.wisdomose.journalbuddy.ui.more.FolderScreen
 import com.wisdomose.journalbuddy.ui.more.MoreScreen
 import com.wisdomose.journalbuddy.ui.navigation.rememberNavMotion
+import com.wisdomose.journalbuddy.ui.review.DailyReviewScreen
 import com.wisdomose.journalbuddy.ui.settings.ChangePasswordScreen
 import com.wisdomose.journalbuddy.ui.settings.SecurityScreen
 import com.wisdomose.journalbuddy.ui.settings.SettingsScreen
@@ -90,6 +91,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object SecurityRoute
 @Serializable data object ChangePasswordRoute
 @Serializable data class FolderRoute(val id: String)
+/** A day's review; [date] is the trading day, YYYY-MM-DD. */
+@Serializable data class ReviewRoute(val date: String)
 
 /**
  * What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. [opening] tells two
@@ -196,7 +199,8 @@ fun MainShell(onSignedOut: () -> Unit, onAddPasskey: () -> Unit) {
     CompositionLocalProvider(LocalShell provides actions) {
         Column(Modifier.fillMaxSize().background(JbColors.rail)) {
             Box(Modifier.weight(1f)) { ShellNavHost(nav) }
-            if (destination?.hasRoute(TradeRoute::class) != true) {
+            // Trade detail and Daily review have their own foot instead of the tab bar, as their frames do.
+            if (destination?.hasRoute(TradeRoute::class) != true && destination?.hasRoute(ReviewRoute::class) != true) {
                 TabBar(activeTab, onTab = { nav.goTab(it.route) }, onLogTrade = { logTrade = LogTradeRequest() })
             }
         }
@@ -240,7 +244,8 @@ private fun ShellNavHost(nav: NavHostController) {
             )
         }
         composable<TradesRoute> { TradesScreen() }
-        composable<CalendarRoute> { CalendarScreen() }
+        composable<CalendarRoute> { CalendarScreen(onReview = { nav.navigate(ReviewRoute(it.toString())) }) }
+        composable<ReviewRoute> { DailyReviewScreen(java.time.LocalDate.parse(it.toRoute<ReviewRoute>().date), onBack = back) }
         composable<MoreRoute> {
             MoreScreen(
                 onAccounts = { nav.navigate(AccountsRoute) },

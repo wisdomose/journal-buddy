@@ -60,6 +60,10 @@ interface JournalDao {
     @Query("SELECT * FROM trades WHERE id IN (:ids)")
     suspend fun tradesNow(ids: List<String>): List<TradeEntity>
 
+    /** A trading day's trades (the user's clock), in the order they were opened. */
+    @Query("SELECT * FROM trades WHERE tradingDay = :day ORDER BY openedAtMillis")
+    fun tradesOn(day: String): Flow<List<TradeEntity>>
+
     @Upsert suspend fun upsertTrades(rows: List<TradeEntity>)
     @Query("DELETE FROM trades WHERE id IN (:ids)") suspend fun deleteTrades(ids: List<String>)
 
@@ -137,6 +141,7 @@ interface JournalDao {
 
     // ---- Reviews ----
     @Query("SELECT * FROM reviews WHERE date = :date") suspend fun reviewNow(date: String): ReviewEntity?
+    @Query("SELECT * FROM reviews WHERE date = :date") fun review(date: String): Flow<ReviewEntity?>
     @Upsert suspend fun upsertReviews(rows: List<ReviewEntity>)
     @Query("DELETE FROM reviews WHERE date IN (:dates)") suspend fun deleteReviews(dates: List<String>)
 
@@ -176,6 +181,7 @@ interface JournalDao {
     @Query("SELECT * FROM review_notes WHERE date = :date ORDER BY id DESC")
     fun reviewNotes(date: String): Flow<List<ReviewNoteEntity>>
     @Upsert suspend fun upsertReviewNote(row: ReviewNoteEntity)
+    @Query("DELETE FROM review_notes WHERE id = :id") suspend fun deleteReviewNote(id: Long)
 }
 
 @Database(

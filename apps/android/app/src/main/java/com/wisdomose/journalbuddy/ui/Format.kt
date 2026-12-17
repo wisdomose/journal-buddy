@@ -71,10 +71,14 @@ object Format {
     private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
     private val monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
     private val month = DateTimeFormatter.ofPattern("MMMM", Locale.UK)
+    private val weekdayDate = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.UK)
 
     /** "Fri 11 Dec". */
     fun day(date: LocalDate): String = dayShort.format(date)
     fun day(date: String): String = runCatching { day(LocalDate.parse(date)) }.getOrDefault(date)
+
+    /** "Wednesday, 9 Dec". */
+    fun weekdayDate(date: LocalDate): String = weekdayDate.format(date)
 
     /** "2 Dec 2026". */
     fun date(date: LocalDate): String = dayLong.format(date)

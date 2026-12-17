@@ -217,6 +217,34 @@ class JournalE2eTest : E2eTest() {
         assertEquals("from the laptop", user.trade(id).obj.str("notes"))
     }
 
+    @Test fun writeADailyReviewFromTheCalendar() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val account = user.account()
+        // A minute ago, so the trade falls on today's date unless the test starts in the first minute of the day.
+        val id = user.openTrade(account, openedAgo = java.time.Duration.ofMinutes(1))
+        val zone = java.time.ZoneId.of(user.get("/settings").obj.str("timezone")!!)
+        val today = java.time.LocalDate.now(zone)
+        launchSignedIn(user.token)
+        tradeSynced(id)
+
+        click("tab-calendar")
+        click("day-$today")
+        // Today starts selected, so that tap opened the review; another day needs the selected day's head.
+        if (compose.onAllNodes(hasTestTag("review-mark"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) click("selected-day")
+        waitFor(hasTestTag("review-status") and hasText("1 trade"))
+
+        type("review-well", "Waited for the retest")
+        click("score-focus-4")
+        click("review-mark")
+        waitText(s(R.string.review_done))
+
+        eventually(what = "the review on the server") {
+            val r = user.get("/reviews/$today").obj
+            r.str("wentWell") == "Waited for the retest" && r.str("focus") == "4" && r.str("reviewedAt") != null
+        }
+        waitGone(hasTestTag("not-synced"))
+    }
+
     @Test fun aDepositChangesEquity() {
         val user = E2eApi.User(E2eApi.signUp())
         val account = user.account(name = "Main", balance = "40000")

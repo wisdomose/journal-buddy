@@ -3,6 +3,7 @@ package com.wisdomose.journalbuddy.data.journal
 import com.wisdomose.journalbuddy.api.models.CalendarDto
 import com.wisdomose.journalbuddy.api.models.CreateAccountDto
 import com.wisdomose.journalbuddy.api.models.CreateTransactionDto
+import com.wisdomose.journalbuddy.api.models.DailyReviewDto
 import com.wisdomose.journalbuddy.api.models.DashboardDto
 import com.wisdomose.journalbuddy.api.models.DeleteMeDto
 import com.wisdomose.journalbuddy.api.models.ProblemDto
@@ -102,6 +103,9 @@ class OnlineActions(private val http: Http, private val dao: JournalDao, private
 
     suspend fun cachedCalendar(month: String): CalendarDto? =
         dao.meta("${Meta.CALENDAR}.$month")?.let { runCatching { JbJson.decodeFromString(CalendarDto.serializer(), it) }.getOrNull() }
+
+    /** GET /reviews/{date}: the day's review as the server has it (empty fields when there is none). */
+    suspend fun review(date: String): ActionResult<DailyReviewDto> = call { http.reviews.reviewsGet(date) }
 
     /** DELETE /me (PLAN.md §4): with the password when the session is too old to delete without it. */
     suspend fun deleteAccount(password: String?): ActionResult<Unit> =
