@@ -90,6 +90,10 @@ class FakeStore : OutboxStore, SyncStore {
     var storedCursor: String? = null
     val rates = mutableListOf<FxRateDto>()
 
+    override suspend fun earliestRateDay(): java.time.LocalDate? =
+        trades.values.filter { it.status == "open" || it.sync != SyncState.Synced }.minOfOrNull { it.openedAtMillis }
+            ?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate() }
+
     override suspend fun writes() = outbox.filter { it.state != WriteState.Failed }.sortedBy { it.seq }
     private fun replace(write: OutboxEntity) {
         val i = outbox.indexOfFirst { it.seq == write.seq }
@@ -161,6 +165,7 @@ class FakeGateway : Gateway {
     }
     var putReview: (String, PutDailyReviewDto, Long?) -> Outcome<DailyReviewDto> = { date, _, _ -> Outcome.Ok(review(date)) }
     var pages: MutableList<Outcome<SyncDto>> = mutableListOf()
+    var rates: (String, String) -> Outcome<List<FxRateDto>> = { _, _ -> Outcome.Ok(emptyList()) }
     val contentTypes = mutableListOf<String>()
 
     override suspend fun putTrade(id: String, body: PutTradeDto, ifMatch: Long?): Outcome<TradeDto> {
@@ -188,7 +193,7 @@ class FakeGateway : Gateway {
         return putReview.invoke(date, body, ifMatch)
     }
     override suspend fun sync(since: String?): Outcome<SyncDto> { calls += "GET /sync since=$since"; return pages.removeAt(0) }
-    override suspend fun fxRates(from: String, to: String): Outcome<List<FxRateDto>> { calls += "GET /fx-rates $from $to"; return Outcome.Ok(emptyList()) }
+    override suspend fun fxRates(from: String, to: String): Outcome<List<FxRateDto>> { calls += "GET /fx-rates $from $to"; return rates.invoke(from, to) }
     override suspend fun me(): Outcome<MeDto> = Outcome.Ok(MeDto("u1", "a@b.c", "A", true))
 }
 

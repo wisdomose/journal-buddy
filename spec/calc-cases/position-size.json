@@ -7,58 +7,61 @@
     "risk_money": "pct: equity × risk_value ÷ 100; amount: risk_value. Shown rounded half-even to 2 decimals; sizing uses the unrounded value",
     "size": "floor(risk_money ÷ (stop_distance × contract_size × rate) ÷ size_step) × size_step, where stop_distance = |entry − stop|. Always rounds down",
     "risk_amount": "stop_distance × size × contract_size × rate, half-even to 2 decimals",
-    "rate": "quote currency → account currency, already chosen (see fx-rates.json)"
+    "rate": "quote currency → account currency, already chosen (see fx-rates.json)",
+    "stop_pips": "|stop − entry| ÷ pip_size, half-even to 1 decimal (pips.json)",
+    "planned_r": "dir × (target − entry) ÷ |entry − stop|, half-even to 2 decimals; null without a target (r-multiples.json)",
+    "risk_pct": "risk_amount × 100 ÷ equity, half-even to 2 decimals; null when nothing can be sized. Shown by the app's Log trade preview only, so the API does not check it"
   },
   "cases": [
     {
       "name": "EURUSD long, 0.5% of equity",
-      "input": { "equity": "38400.00", "risk_mode": "pct", "risk_value": "0.5", "entry": "1.08450", "stop": "1.08290", "contract_size": "100000", "size_step": "0.01", "rate": "1" },
-      "expected": { "risk_money": "192.00", "size": "1.20", "risk_amount": "192.00" }
+      "input": { "equity": "38400.00", "risk_mode": "pct", "risk_value": "0.5", "direction": "long", "entry": "1.08450", "stop": "1.08290", "target": "1.08866", "contract_size": "100000", "size_step": "0.01", "rate": "1", "pip_size": "0.0001" },
+      "expected": { "risk_money": "192.00", "size": "1.20", "risk_amount": "192.00", "stop_pips": "16.0", "planned_r": "2.60", "risk_pct": "0.50" }
     },
     {
       "name": "EURUSD short, size rounds down to the step",
-      "input": { "equity": "10000.00", "risk_mode": "pct", "risk_value": "1", "entry": "1.10000", "stop": "1.10230", "contract_size": "100000", "size_step": "0.01", "rate": "1" },
-      "expected": { "risk_money": "100.00", "size": "0.43", "risk_amount": "98.90" }
+      "input": { "equity": "10000.00", "risk_mode": "pct", "risk_value": "1", "direction": "short", "entry": "1.10000", "stop": "1.10230", "target": "1.09540", "contract_size": "100000", "size_step": "0.01", "rate": "1", "pip_size": "0.0001" },
+      "expected": { "risk_money": "100.00", "size": "0.43", "risk_amount": "98.90", "stop_pips": "23.0", "planned_r": "2.00", "risk_pct": "0.99" }
     },
     {
       "name": "USDJPY long, fixed amount, USD account (JPY to USD rate)",
-      "input": { "equity": "20000.00", "risk_mode": "amount", "risk_value": "250", "entry": "157.250", "stop": "156.800", "contract_size": "100000", "size_step": "0.01", "rate": "0.0064" },
-      "expected": { "risk_money": "250.00", "size": "0.86", "risk_amount": "247.68" }
+      "input": { "equity": "20000.00", "risk_mode": "amount", "risk_value": "250", "direction": "long", "entry": "157.250", "stop": "156.800", "target": "158.150", "contract_size": "100000", "size_step": "0.01", "rate": "0.0064", "pip_size": "0.01" },
+      "expected": { "risk_money": "250.00", "size": "0.86", "risk_amount": "247.68", "stop_pips": "45.0", "planned_r": "2.00", "risk_pct": "1.24" }
     },
     {
       "name": "GBPJPY long, USD account, JPY to USD through EUR (fx-rates.json: JPY to USD on 2026-06-15)",
-      "input": { "equity": "25000.00", "risk_mode": "pct", "risk_value": "1", "entry": "199.500", "stop": "199.100", "contract_size": "100000", "size_step": "0.01", "rate": "0.006428571429" },
-      "expected": { "risk_money": "250.00", "size": "0.97", "risk_amount": "249.43" }
+      "input": { "equity": "25000.00", "risk_mode": "pct", "risk_value": "1", "direction": "long", "entry": "199.500", "stop": "199.100", "target": null, "contract_size": "100000", "size_step": "0.01", "rate": "0.006428571429", "pip_size": "0.01" },
+      "expected": { "risk_money": "250.00", "size": "0.97", "risk_amount": "249.43", "stop_pips": "40.0", "planned_r": null, "risk_pct": "1.00" }
     },
     {
       "name": "XAUUSD short, 100 oz contract",
-      "input": { "equity": "50000.00", "risk_mode": "pct", "risk_value": "0.5", "entry": "2650.00", "stop": "2655.50", "contract_size": "100", "size_step": "0.01", "rate": "1" },
-      "expected": { "risk_money": "250.00", "size": "0.45", "risk_amount": "247.50" }
+      "input": { "equity": "50000.00", "risk_mode": "pct", "risk_value": "0.5", "direction": "short", "entry": "2650.00", "stop": "2655.50", "target": "2639.00", "contract_size": "100", "size_step": "0.01", "rate": "1", "pip_size": "0.1" },
+      "expected": { "risk_money": "250.00", "size": "0.45", "risk_amount": "247.50", "stop_pips": "55.0", "planned_r": "2.00", "risk_pct": "0.50" }
     },
     {
       "name": "NAS100 long, fixed amount, size step 0.1",
-      "input": { "equity": "20000.00", "risk_mode": "amount", "risk_value": "150", "entry": "21450.0", "stop": "21380.0", "contract_size": "1", "size_step": "0.1", "rate": "1" },
-      "expected": { "risk_money": "150.00", "size": "2.1", "risk_amount": "147.00" }
+      "input": { "equity": "20000.00", "risk_mode": "amount", "risk_value": "150", "direction": "long", "entry": "21450.0", "stop": "21380.0", "target": "21555.0", "contract_size": "1", "size_step": "0.1", "rate": "1", "pip_size": "1" },
+      "expected": { "risk_money": "150.00", "size": "2.1", "risk_amount": "147.00", "stop_pips": "70.0", "planned_r": "1.50", "risk_pct": "0.74" }
     },
     {
       "name": "BTCUSDT long, USDT quote on a USD account (rate 1), size step 0.001",
-      "input": { "equity": "12000.00", "risk_mode": "pct", "risk_value": "1", "entry": "98500", "stop": "97150", "contract_size": "1", "size_step": "0.001", "rate": "1" },
-      "expected": { "risk_money": "120.00", "size": "0.088", "risk_amount": "118.80" }
+      "input": { "equity": "12000.00", "risk_mode": "pct", "risk_value": "1", "direction": "long", "entry": "98500", "stop": "97150", "target": "101200", "contract_size": "1", "size_step": "0.001", "rate": "1", "pip_size": "1" },
+      "expected": { "risk_money": "120.00", "size": "0.088", "risk_amount": "118.80", "stop_pips": "1350.0", "planned_r": "2.00", "risk_pct": "0.99" }
     },
     {
       "name": "Risk too small for one size step gives size zero",
-      "input": { "equity": "1000.00", "risk_mode": "pct", "risk_value": "0.1", "entry": "1.10000", "stop": "1.09000", "contract_size": "100000", "size_step": "0.01", "rate": "1" },
-      "expected": { "risk_money": "1.00", "size": "0.00", "risk_amount": "0.00" }
+      "input": { "equity": "1000.00", "risk_mode": "pct", "risk_value": "0.1", "direction": "long", "entry": "1.10000", "stop": "1.09000", "target": null, "contract_size": "100000", "size_step": "0.01", "rate": "1", "pip_size": "0.0001" },
+      "expected": { "risk_money": "1.00", "size": "0.00", "risk_amount": "0.00", "stop_pips": "100.0", "planned_r": null, "risk_pct": "0.00" }
     },
     {
       "name": "Risk money shown rounded, sizing uses it unrounded: 99.996 is shown as 100.00 but buys 0.99 lots, not 1.00",
-      "input": { "equity": "9999.60", "risk_mode": "pct", "risk_value": "1", "entry": "1.10000", "stop": "1.09900", "contract_size": "100000", "size_step": "0.01", "rate": "1" },
-      "expected": { "risk_money": "100.00", "size": "0.99", "risk_amount": "99.00" }
+      "input": { "equity": "9999.60", "risk_mode": "pct", "risk_value": "1", "direction": "long", "entry": "1.10000", "stop": "1.09900", "target": null, "contract_size": "100000", "size_step": "0.01", "rate": "1", "pip_size": "0.0001" },
+      "expected": { "risk_money": "100.00", "size": "0.99", "risk_amount": "99.00", "stop_pips": "10.0", "planned_r": null, "risk_pct": "0.99" }
     },
     {
       "name": "Stop equal to entry cannot be sized",
-      "input": { "equity": "10000.00", "risk_mode": "pct", "risk_value": "1", "entry": "1.08450", "stop": "1.08450", "contract_size": "100000", "size_step": "0.01", "rate": "1" },
-      "expected": { "risk_money": "100.00", "size": null, "risk_amount": null }
+      "input": { "equity": "10000.00", "risk_mode": "pct", "risk_value": "1", "direction": "long", "entry": "1.08450", "stop": "1.08450", "target": null, "contract_size": "100000", "size_step": "0.01", "rate": "1", "pip_size": "0.0001" },
+      "expected": { "risk_money": "100.00", "size": null, "risk_amount": null, "stop_pips": "0.0", "planned_r": null, "risk_pct": null }
     }
   ]
 }

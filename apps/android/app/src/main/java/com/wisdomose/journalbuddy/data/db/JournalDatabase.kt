@@ -68,6 +68,10 @@ interface JournalDao {
     @Query("SELECT * FROM trades WHERE sync != 'Synced' ORDER BY openedAtMillis")
     suspend fun unsyncedTradesNow(): List<TradeEntity>
 
+    /** When the earliest open or not yet synced trade opened: the FX rates kept go back to it. */
+    @Query("SELECT MIN(openedAtMillis) FROM trades WHERE status = 'open' OR sync != 'Synced'")
+    suspend fun earliestOpenOrUnsyncedMillis(): Long?
+
     // ---- Screenshots ----
     @Query("SELECT * FROM screenshots WHERE tradeId = :tradeId AND removed = 0 ORDER BY position")
     fun screenshots(tradeId: String): Flow<List<ScreenshotEntity>>

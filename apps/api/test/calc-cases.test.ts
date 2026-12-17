@@ -63,6 +63,9 @@ const runners: Record<string, (input: any, expected: any) => void> = {
     expectDecimal(size, e.size, "size");
     const amount = size == null ? null : riskAmount({ entry: i.entry, stop: i.stop, size, contractSize: i.contract_size, rate: i.rate });
     expectDecimal(amount, e.risk_amount, "risk_amount");
+    expectDecimal(pipsBetween(i.entry, i.stop, i.pip_size), e.stop_pips, "stop_pips");
+    expectDecimal(plannedR({ direction: i.direction, entry: i.entry, stopInitial: i.stop, target: i.target }), e.planned_r, "planned_r");
+    // risk_pct is the app's Log trade preview only (PreviewTest); the API has no such figure.
   },
   "r-multiples": (i, e) => {
     expectDecimal(stopDistance(i.entry, i.stop_initial), e.stop_distance, "stop_distance");

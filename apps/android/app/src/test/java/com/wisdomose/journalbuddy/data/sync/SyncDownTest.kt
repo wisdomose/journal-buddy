@@ -109,4 +109,45 @@ class SyncDownTest {
         assertEquals("c1", store.storedCursor)
         assertNull(store.trades["t2"])
     }
+
+    private fun backdated(id: String, openedAt: String) = trade(id).copy(openedAt = openedAt, tradingDay = openedAt.take(10))
+
+    @Test
+    fun `FX rates go back to the earliest open or unsynced trade, in calls of 31 days at most`() = runTest {
+        store.trades["old"] = backdated("old", "2026-10-01T08:00:00.000Z").toEntity(SyncState.Pending, localOnly = true)
+        gateway.pages += Outcome.Ok(page("c1"))
+        sync.run()
+        assertEquals(
+            listOf("GET /fx-rates 2026-11-15 2026-12-15", "GET /fx-rates 2026-10-15 2026-11-14", "GET /fx-rates 2026-09-25 2026-10-14"),
+            gateway.calls.filter { it.startsWith("GET /fx-rates") },
+        )
+    }
+
+    @Test
+    fun `a closed synced trade doesn't widen the FX window`() = runTest {
+        store.trades["old"] = backdated("old", "2026-10-01T08:00:00.000Z").copy(status = com.wisdomose.journalbuddy.api.models.TradeDto.Status.closed)
+            .toEntity(SyncState.Synced, localOnly = false)
+        gateway.pages += Outcome.Ok(page("c1"))
+        sync.run()
+        assertEquals(listOf("GET /fx-rates 2026-12-09 2026-12-15"), gateway.calls.filter { it.startsWith("GET /fx-rates") })
+    }
+
+    @Test
+    fun `an open synced trade widens the FX window, and a failed call stops the paging`() = runTest {
+        store.trades["old"] = backdated("old", "2026-11-01T08:00:00.000Z").toEntity(SyncState.Synced, localOnly = false)
+        gateway.pages += Outcome.Ok(page("c1"))
+        gateway.rates = { _, _ -> Outcome.Retry("unreachable", connection = true) }
+        assertEquals(SyncResult.Done(0), sync.run())
+        assertEquals(listOf("GET /fx-rates 2026-11-15 2026-12-15"), gateway.calls.filter { it.startsWith("GET /fx-rates") })
+    }
+
+    @Test
+    fun `the FX window goes back a year at most`() = runTest {
+        store.trades["old"] = backdated("old", "2024-01-01T08:00:00.000Z").toEntity(SyncState.Pending, localOnly = true)
+        gateway.pages += Outcome.Ok(page("c1"))
+        sync.run()
+        val calls = gateway.calls.filter { it.startsWith("GET /fx-rates") }
+        assertEquals("GET /fx-rates 2025-12-14 2026-01-08", calls.last())
+        assertEquals(12, calls.size)
+    }
 }

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.math.BigDecimal
@@ -18,7 +19,7 @@ import java.math.BigDecimal
  * syncs are the numbers the server will work out for it.
  */
 class PreviewTest {
-    private val pip = BigDecimal("0.0001")
+    private val pip = BigDecimal("0.0001")  // EURUSD, for the hand-written case below
 
     private fun cases(): List<JsonObject> {
         val dir = File(System.getProperty("calcCasesDir") ?: throw AssertionError("calcCasesDir is not set; run through Gradle"))
@@ -27,6 +28,13 @@ class PreviewTest {
     }
 
     private fun JsonObject.dec(key: String) = BigDecimal(getValue(key).jsonPrimitive.content)
+    private fun JsonObject.decOrNull(key: String) = getValue(key).let { if (it is JsonNull) null else BigDecimal(it.jsonPrimitive.content) }
+
+    /** Decimals compare by value; null only matches null. */
+    private fun assertValue(label: String, want: BigDecimal?, got: BigDecimal?) {
+        if (want == null) return assertNull(label, got)
+        assertTrue("$label: got ${got?.toPlainString()}, expected ${want.toPlainString()}", got != null && want.compareTo(got) == 0)
+    }
 
     @Test
     fun `the risk line matches every position-size case`() {
@@ -40,11 +48,11 @@ class PreviewTest {
                 equity = input.dec("equity"),
                 sizing = if (input.getValue("risk_mode").jsonPrimitive.content == "pct") Preview.Sizing.Pct else Preview.Sizing.Amount,
                 value = input.dec("risk_value"),
-                direction = if (input.dec("stop") < input.dec("entry")) Direction.LONG else Direction.SHORT,
+                direction = if (input.getValue("direction").jsonPrimitive.content == "long") Direction.LONG else Direction.SHORT,
                 entry = input.dec("entry"),
                 stop = input.dec("stop"),
-                target = null,
-                specs = Preview.Specs(input.dec("contract_size"), input.dec("size_step"), pip),
+                target = input.decOrNull("target"),
+                specs = Preview.Specs(input.dec("contract_size"), input.dec("size_step"), input.dec("pip_size")),
                 rate = input.dec("rate"),
             )
             val size = expected["size"]
@@ -55,6 +63,9 @@ class PreviewTest {
             requireNotNull(line) { "$name: no line" }
             assertEquals("$name: size", 0, BigDecimal(size.jsonPrimitive.content).compareTo(line.size))
             assertEquals("$name: risk", 0, expected.dec("risk_amount").compareTo(line.riskAmount))
+            assertValue("$name: risk %", expected.decOrNull("risk_pct"), line.riskPct)
+            assertValue("$name: planned R", expected.decOrNull("planned_r"), line.plannedR)
+            assertValue("$name: stop pips", expected.decOrNull("stop_pips"), line.stopPips)
         }
     }
 

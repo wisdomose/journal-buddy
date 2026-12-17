@@ -80,6 +80,9 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore {
         plan
     }
 
+    override suspend fun earliestRateDay(): java.time.LocalDate? =
+        dao.earliestOpenOrUnsyncedMillis()?.let { Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate() }
+
     override suspend fun saveFxRates(rows: List<FxRateDto>) =
         dao.upsertFxRates(rows.map { FxRateEntity(it.date, it.base, it.quote, it.rate) })
 

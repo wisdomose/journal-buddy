@@ -86,6 +86,8 @@ class CalcCasesTest(private val label: String, private val area: String, private
                 val size = TradeMath.positionSize(money, input.req("entry"), input.req("stop"), input.req("contract_size"), input.req("rate"), input.req("size_step"))
                 check("size", size)
                 check("risk_amount", size?.let { TradeMath.riskAmount(input.req("entry"), input.req("stop"), it, input.req("contract_size"), input.req("rate")) })
+                check("stop_pips", TradeMath.pipsBetween(input.req("entry"), input.req("stop"), input.req("pip_size")))
+                check("planned_r", TradeMath.plannedR(direction(), input.req("entry"), input.req("stop"), input.dec("target")))
             }
             "r-multiples" -> {
                 check("stop_distance", TradeMath.stopDistance(input.req("entry"), input.req("stop_initial")))
