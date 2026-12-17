@@ -149,27 +149,30 @@ class OnlineActions(private val http: Http, private val dao: JournalDao, private
         syncer.syncNow()
     }
 
-    private suspend fun <T> call(block: suspend () -> Response<T>): ActionResult<T> = try {
-        val response = block()
-        if (response.isSuccessful) {
-            @Suppress("UNCHECKED_CAST")
-            ActionResult.Ok(response.body() ?: Unit as T)
-        } else {
-            val code = response.errorBody()?.string()?.let { runCatching { JbJson.decodeFromString(ProblemDto.serializer(), it).code }.getOrNull() }
-            ActionResult.Failed(response.code(), code)
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: IOException) {
-        ActionResult.Offline
-    }
+    private suspend fun <T> call(block: suspend () -> Response<T>): ActionResult<T> = apiCall(block)
 
     /** After a change on the server, a sync brings what it moved. */
     private suspend fun <T> ActionResult<T>.synced(): ActionResult<T> = also { if (it is ActionResult.Ok) syncer.syncNow() }
+}
 
-    private inline fun <T, R> ActionResult<T>.then(transform: (T) -> R): ActionResult<R> = when (this) {
-        is ActionResult.Ok -> ActionResult.Ok(transform(value))
-        ActionResult.Offline -> ActionResult.Offline
-        is ActionResult.Failed -> this
+/** One API call as an [ActionResult]: no connection is [ActionResult.Offline], an error answer its status and `code`. */
+internal suspend fun <T> apiCall(block: suspend () -> Response<T>): ActionResult<T> = try {
+    val response = block()
+    if (response.isSuccessful) {
+        @Suppress("UNCHECKED_CAST")
+        ActionResult.Ok(response.body() ?: Unit as T)
+    } else {
+        val code = response.errorBody()?.string()?.let { runCatching { JbJson.decodeFromString(ProblemDto.serializer(), it).code }.getOrNull() }
+        ActionResult.Failed(response.code(), code)
     }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: IOException) {
+    ActionResult.Offline
+}
+
+internal inline fun <T, R> ActionResult<T>.then(transform: (T) -> R): ActionResult<R> = when (this) {
+    is ActionResult.Ok -> ActionResult.Ok(transform(value))
+    ActionResult.Offline -> ActionResult.Offline
+    is ActionResult.Failed -> this
 }

@@ -73,6 +73,12 @@ object JbIcons {
     val imagePlus = Lucide.drawable.lucide_ic_image_plus
     val copy = Lucide.drawable.lucide_ic_copy
     val chartNoAxesColumn = Lucide.drawable.lucide_ic_chart_no_axes_column
+    val bookOpen = Lucide.drawable.lucide_ic_book_open
+    val gitBranchPlus = Lucide.drawable.lucide_ic_git_branch_plus
+    val ban = Lucide.drawable.lucide_ic_ban
+    val minus = Lucide.drawable.lucide_ic_minus
+    val arrowUp = Lucide.drawable.lucide_ic_arrow_up
+    val arrowDown = Lucide.drawable.lucide_ic_arrow_down
 }
 
 @Composable

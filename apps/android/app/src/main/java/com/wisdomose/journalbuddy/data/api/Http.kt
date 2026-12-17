@@ -7,6 +7,7 @@ import com.wisdomose.journalbuddy.api.apis.CalendarApi
 import com.wisdomose.journalbuddy.api.apis.DashboardApi
 import com.wisdomose.journalbuddy.api.apis.FxRatesApi
 import com.wisdomose.journalbuddy.api.apis.MeApi
+import com.wisdomose.journalbuddy.api.apis.PlaybookApi
 import com.wisdomose.journalbuddy.api.apis.ReviewsApi
 import com.wisdomose.journalbuddy.api.apis.ScreenshotsApi
 import com.wisdomose.journalbuddy.api.apis.SettingsApi
@@ -163,6 +164,8 @@ class Http(baseUrl: String, session: SessionGate, logCalls: Boolean = BuildConfi
     val dashboard: DashboardApi = retrofit.create(DashboardApi::class.java)
     val calendar: CalendarApi = retrofit.create(CalendarApi::class.java)
     val analytics: AnalyticsApi = retrofit.create(AnalyticsApi::class.java)
+    val playbook: PlaybookApi = retrofit.create(PlaybookApi::class.java)
+    val playbookPatches: PlaybookPatches = retrofit.create(PlaybookPatches::class.java)
 
     /**
      * For presigned storage URLs (screenshot uploads to R2): none of the API's interceptors, because a

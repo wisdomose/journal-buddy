@@ -9,6 +9,7 @@ import com.wisdomose.journalbuddy.data.db.JournalDatabase
 import com.wisdomose.journalbuddy.data.db.RoomStore
 import com.wisdomose.journalbuddy.data.journal.Journal
 import com.wisdomose.journalbuddy.data.journal.OnlineActions
+import com.wisdomose.journalbuddy.data.journal.PlaybookActions
 import com.wisdomose.journalbuddy.data.journal.ScreenshotFiles
 import com.wisdomose.journalbuddy.data.session.KeystoreKey
 import com.wisdomose.journalbuddy.data.session.SessionStore
@@ -33,6 +34,7 @@ class AppContainer(private val context: Context) {
     val journal = Journal(database, kick = syncer::kick, edits = TradeEdits(gateway, store) { syncer.syncNow() })
     val screenshotFiles = ScreenshotFiles(context)
     val online = OnlineActions(http, database.dao(), syncer)
+    val playbook = PlaybookActions(http, database.dao(), syncer)
 
     /** Everything of the signed-in user's on this phone: the journal, its files and queued work. */
     suspend fun wipeJournal() {

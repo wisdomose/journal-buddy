@@ -1,11 +1,16 @@
 package com.wisdomose.journalbuddy.data.api
 
+import com.wisdomose.journalbuddy.api.models.SetupDto
+import com.wisdomose.journalbuddy.api.models.VariantDto
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 
 /**
  * Better Auth's routes under /api/auth, written by hand: they are not in our OpenAPI document.
@@ -47,3 +52,16 @@ interface BetterAuthService {
 
 /** Better Auth's error body: `{ "code": "INVALID_OTP", "message": "Invalid OTP" }`. */
 @Serializable data class BetterAuthErrorBody(val code: String? = null, val message: String? = null)
+
+/**
+ * The setup and variant PATCHes with a hand-built body. The generated models leave nulls out (the app's
+ * JSON has `explicitNulls = false`), but a limit is cleared, or a variant's override handed back to the
+ * setup, by sending `null` for it.
+ */
+interface PlaybookPatches {
+    @PATCH("api/v1/setups/{id}")
+    suspend fun updateSetup(@Path("id") id: String, @Body body: JsonObject, @Header("If-Match") ifMatch: String?): Response<SetupDto>
+
+    @PATCH("api/v1/variants/{id}")
+    suspend fun updateVariant(@Path("id") id: String, @Body body: JsonObject, @Header("If-Match") ifMatch: String?): Response<VariantDto>
+}

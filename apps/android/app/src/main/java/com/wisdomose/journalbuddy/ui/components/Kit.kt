@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -238,6 +240,23 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier, color:
     Column(modifier.background(JbColors.app, PANEL).border(1.dp, JbColors.border, PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = text(11, color = JbColors.sub))
         Text(value, style = text(size, FontWeight.Medium, color))
+    }
+}
+
+/** One figure in a [StatStrip]; [tag] goes on its value for tests. */
+data class Stat(val label: String, val value: String, val color: Color = JbColors.text, val tag: String? = null)
+
+/** A row of figures in one card split by 1px lines (Folder, Setup: "Trades 24 · Win 62% · …"). */
+@Composable
+fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).background(JbColors.app, PANEL).border(1.dp, JbColors.border, PANEL)) {
+        stats.forEachIndexed { i, s ->
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(JbColors.border))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(s.label, style = text(11, color = JbColors.sub), maxLines = 1)
+                Text(s.value, style = text(16, FontWeight.Medium, s.color), maxLines = 1, modifier = if (s.tag != null) Modifier.testTag(s.tag) else Modifier)
+            }
+        }
     }
 }
 

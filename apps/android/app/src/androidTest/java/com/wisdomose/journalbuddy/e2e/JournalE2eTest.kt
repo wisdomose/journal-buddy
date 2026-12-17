@@ -6,6 +6,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wisdomose.journalbuddy.R
+import com.wisdomose.journalbuddy.ui.Format
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -26,6 +28,7 @@ class JournalE2eTest : E2eTest() {
     private fun JsonObject.str(key: String) = this[key]?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.jsonPrimitive?.content
 
     private fun accountSynced(id: String) = eventually(what = "account $id on the phone") { runBlocking { container.database.dao().accountNow(id) } != null }
+    private fun setupSynced(id: String) = eventually(what = "setup $id on the phone") { runBlocking { container.database.dao().setupNow(id) } != null }
     private fun tradeSynced(id: String) = eventually(what = "trade $id on the phone") { runBlocking { container.database.dao().tradeNow(id) } != null }
 
     private fun openTrade(id: String) {
@@ -282,6 +285,85 @@ class JournalE2eTest : E2eTest() {
         waitFor(hasTestTag("account-equity") and hasText("$41,000.00"))
         eventually(what = "the deposit on the server") {
             BigDecimal(user.get("/accounts/$account").obj.str("equity")).compareTo(BigDecimal(41000)) == 0
+        }
+    }
+
+    private fun openPlaybook() {
+        click("tab-more")
+        clickText(s(R.string.more_playbook))
+    }
+
+    private fun JsonObject.dec(key: String) = str(key)?.let(::BigDecimal)
+
+    @Test fun createASetupWithARuleAndALimit() {
+        val user = E2eApi.User(E2eApi.signUp())
+        launchSignedIn(user.token)
+
+        openPlaybook()
+        click("playbook-new")
+        type("setup-name", "Range fade")
+        type("setup-risk", "0.5")
+        click("setup-create")
+        // The new setup's screen opens.
+        click("rule-add-entry")
+        type("rule-text", "Fade the first touch of the range")
+        click("rule-save")
+        waitGone(hasTestTag("rule-save"))
+        waitText("Fade the first touch of the range")
+        click("limit-dailyLoss")
+        type("limit-input", "2")
+        click("limit-save")
+        waitFor(hasTestTag("limit-value-dailyLoss") and hasText(Format.r(BigDecimal(-2))))
+
+        eventually(what = "the setup on the server") {
+            val setup = user.get("/setups").obj["items"]!!.jsonArray.single().jsonObject
+            setup.str("name") == "Range fade" &&
+                setup["limits"]!!.jsonObject.dec("dailyLossStopR")?.compareTo(BigDecimal(2)) == 0 &&
+                setup["rules"]!!.jsonArray.single().jsonObject.str("text") == "Fade the first touch of the range"
+        }
+        // Log trade picks from the setups on the phone: they carry the change too.
+        eventually(what = "the limit in the phone's setups") {
+            runBlocking { container.database.dao().setups().first() }.any { Format.dec(it.body.limits.dailyLossStopR)?.compareTo(BigDecimal(2)) == 0 }
+        }
+    }
+
+    @Test fun addAVariantWithItsOwnRuleAndRiskThenPromoteIt() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val setupId = user.setup().str("id")!!
+        launchSignedIn(user.token)
+        setupSynced(setupId)
+
+        openPlaybook()
+        click("setup-London breakout")
+        click("variant-new")
+        type("variant-name", "Tight stop")
+        click("variant-create")
+        // The new variant's screen: B, testing with no trades yet.
+        waitFor(hasTestTag("variant-status") and hasText(s(R.string.variant_testing, 0, 20)))
+
+        clickText("Enter on the retest")
+        type("vrule-text", "Enter on the retest, stop under its candle")
+        click("vrule-save")
+        waitText(s(R.string.rule_changed))
+
+        // Its own risk: a fixed amount (PLAN.md §15.1).
+        click("limit-risk")
+        clickText(s(R.string.risk_kind_amount))
+        type("limit-input", "150")
+        click("limit-save")
+        waitGone(hasTestTag("limit-save"))
+
+        click("variant-promote")
+        waitFor(hasTestTag("variant-status") and hasText(s(R.string.variant_main)))
+
+        eventually(what = "B as the main variant on the server") {
+            val variants = user.get("/setups/$setupId").obj["variants"]!!.jsonArray.map { it.jsonObject }
+            val a = variants.single { it.str("key") == "A" }
+            val b = variants.single { it.str("key") == "B" }
+            val overrides = b["overrides"]!!.jsonObject
+            b.str("status") == "main" && a.str("status") == "testing" &&
+                b["ruleChanges"]!!.jsonArray.single().jsonObject.str("text") == "Enter on the retest, stop under its candle" &&
+                overrides.str("riskMode") == "amount" && overrides.dec("riskValue")?.compareTo(BigDecimal(150)) == 0
         }
     }
 }

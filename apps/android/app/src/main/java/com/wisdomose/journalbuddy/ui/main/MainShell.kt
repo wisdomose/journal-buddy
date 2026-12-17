@@ -67,6 +67,9 @@ import com.wisdomose.journalbuddy.ui.log.LogTradeSheet
 import com.wisdomose.journalbuddy.ui.more.FolderScreen
 import com.wisdomose.journalbuddy.ui.more.MoreScreen
 import com.wisdomose.journalbuddy.ui.navigation.rememberNavMotion
+import com.wisdomose.journalbuddy.ui.playbook.PlaybookScreen
+import com.wisdomose.journalbuddy.ui.playbook.SetupScreen
+import com.wisdomose.journalbuddy.ui.playbook.VariantScreen
 import com.wisdomose.journalbuddy.ui.review.DailyReviewScreen
 import com.wisdomose.journalbuddy.ui.settings.ChangePasswordScreen
 import com.wisdomose.journalbuddy.ui.settings.SecurityScreen
@@ -95,6 +98,9 @@ import kotlinx.serialization.Serializable
 /** A day's review; [date] is the trading day, YYYY-MM-DD. */
 @Serializable data class ReviewRoute(val date: String)
 @Serializable data object AnalyticsRoute
+@Serializable data object PlaybookRoute
+@Serializable data class SetupRoute(val id: String)
+@Serializable data class VariantRoute(val setupId: String, val variantId: String)
 
 /**
  * What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. [opening] tells two
@@ -254,9 +260,19 @@ private fun ShellNavHost(nav: NavHostController) {
                 onSettings = { nav.navigate(SettingsRoute) },
                 onFolder = { nav.navigate(FolderRoute(it)) },
                 onAnalytics = { nav.navigate(AnalyticsRoute) },
+                onPlaybook = { nav.navigate(PlaybookRoute) },
             )
         }
         composable<AnalyticsRoute> { AnalyticsScreen(onBack = back) }
+        composable<PlaybookRoute> { PlaybookScreen(onBack = back, onSetup = { nav.navigate(SetupRoute(it)) }) }
+        composable<SetupRoute> {
+            val id = it.toRoute<SetupRoute>().id
+            SetupScreen(id, onBack = back, onVariant = { variant -> nav.navigate(VariantRoute(id, variant)) })
+        }
+        composable<VariantRoute> {
+            val route = it.toRoute<VariantRoute>()
+            VariantScreen(route.setupId, route.variantId, onBack = back)
+        }
         composable<TradeRoute> { TradeDetailScreen(it.toRoute<TradeRoute>().id, onBack = back) }
         composable<AccountsRoute> { AccountsScreen(onBack = back, onAccount = { id -> nav.navigate(AccountRoute(id)) }) }
         composable<AccountRoute> { AccountDetailScreen(it.toRoute<AccountRoute>().id, onBack = back) }
