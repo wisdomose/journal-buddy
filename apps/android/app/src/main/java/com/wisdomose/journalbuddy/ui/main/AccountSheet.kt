@@ -51,9 +51,7 @@ fun AccountSheet(
                     leading = { LucideIcon(JbIcons.wallet, JbColors.text, 18.dp) },
                 )
             }
-        }
-        if (onManage != null) {
-            Column {
+            if (onManage != null) {
                 Divider()
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onManage).padding(horizontal = 4.dp, vertical = 12.dp),
