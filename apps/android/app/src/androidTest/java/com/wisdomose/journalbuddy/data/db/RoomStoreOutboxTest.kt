@@ -3,14 +3,23 @@ package com.wisdomose.journalbuddy.data.db
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.wisdomose.journalbuddy.api.models.PutDailyReviewDto
+import com.wisdomose.journalbuddy.api.models.TradeDto
+import com.wisdomose.journalbuddy.data.journal.Journal
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The outbox's bookkeeping in Room (issue #3): an attempt is counted once, and only the state changes. */
+/**
+ * The outbox's bookkeeping in Room: an attempt is counted once and only the state changes (issue #3); a
+ * write is claimed atomically, a save during a send is a new write, and a delete leaves a sent write
+ * alone (issue #4).
+ */
 @RunWith(AndroidJUnit4::class)
 class RoomStoreOutboxTest {
     private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), JournalDatabase::class.java).build()
@@ -26,14 +35,14 @@ class RoomStoreOutboxTest {
 
     @Test fun sentThenPutBackCountsOneAttempt() = runBlocking {
         val w = write()
-        store.markSent(w)
+        store.claim(w)
         store.backToPending(w, "http 502")
         val row = dao.outboxNow().single()
         assertEquals(1, row.attempts)
         assertEquals(WriteState.Pending, row.state)
         assertEquals("http 502", row.lastError)
 
-        store.markSent(row)
+        store.claim(row)
         store.markFailed(row, "validation_failed")
         val failed = dao.writesFor("2026-12-15").single()
         assertEquals(2, failed.attempts)
@@ -43,17 +52,103 @@ class RoomStoreOutboxTest {
     @Test fun aStaleCopyDoesNotOverwriteTheRow() = runBlocking {
         val stale = write("v1")
         dao.upsertWrite(stale.copy(payload = "v2")) // a newer change merged into the same row
-        store.markSent(stale)
+        assertEquals("the claim hands back what is stored now", "v2", store.claim(stale)!!.payload)
         store.backToPending(stale, "http 502")
         assertEquals("v2", dao.outboxNow().single().payload)
     }
 
     @Test fun aRemovedWriteStaysRemoved() = runBlocking {
         val w = write()
-        store.markSent(w)
+        store.claim(w)
         store.remove(w)
+        assertNull(store.claim(w))
         store.backToPending(w, "http 502")
         store.markFailed(w, "x")
         assertTrue(dao.writesFor("2026-12-15").isEmpty())
     }
+
+    private val journal = Journal(db, kick = {})
+
+    @Test fun aFailedWriteCannotBeClaimed() = runBlocking {
+        val w = write()
+        store.claim(w)
+        store.markFailed(w, "x")
+        assertNull(store.claim(w))
+    }
+
+    @Test fun aSaveWhileAReviewIsOnItsWayIsANewWrite() = runBlocking {
+        val date = java.time.LocalDate.parse("2026-12-15")
+        journal.saveReview(date, PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:00:00.000Z", wentWell = "first"), online = true)
+        val first = dao.outboxNow().single()
+        val claimed = store.claim(first)!!
+
+        journal.saveReview(date, PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:01:00.000Z", wentWell = "second"), online = true)
+
+        val rows = dao.writesFor("2026-12-15")
+        assertEquals(2, rows.size)
+        assertEquals("the sent one is untouched", claimed, rows.first())
+        assertEquals(WriteState.Pending, rows.last().state)
+        assertTrue(rows.last().payload.contains("second"))
+    }
+
+    @Test fun aSaveBeforeTheClaimGoesWithIt() = runBlocking {
+        val date = java.time.LocalDate.parse("2026-12-15")
+        journal.saveReview(date, PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:00:00.000Z", wentWell = "first"), online = true)
+        val read = dao.outboxNow().single()
+        journal.saveReview(date, PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:01:00.000Z", wentWell = "second"), online = true)
+        assertTrue(store.claim(read)!!.payload.contains("second"))
+        assertEquals(1, dao.writesFor("2026-12-15").size)
+    }
+
+    @Test fun deletingAPhoneTradeWhileItsCreateIsOnItsWayQueuesTheDelete() = runBlocking {
+        dao.upsertTrades(listOf(trade("t1", 0).toEntity(SyncState.Pending, localOnly = true)))
+        val create = dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = null, createdAtMillis = 1))
+        store.claim(dao.writeNow(create)!!)
+
+        journal.deleteTrade(dao.tradeNow("t1")!!, online = true)
+
+        val rows = dao.writesFor("t1")
+        assertEquals(listOf(WriteKind.TradePut, WriteKind.TradeDelete), rows.map { it.kind })
+        assertEquals(WriteState.Sent, rows.first().state)
+        assertNull(rows.last().baseVersion)
+        assertNull(dao.tradeNow("t1"))
+    }
+
+    @Test fun deletingAPhoneTradeThatNeverLeftTellsTheServerNothing() = runBlocking {
+        dao.upsertTrades(listOf(trade("t1", 0).toEntity(SyncState.Pending, localOnly = true)))
+        dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = null, createdAtMillis = 1))
+
+        journal.deleteTrade(dao.tradeNow("t1")!!, online = true)
+
+        assertTrue(dao.writesFor("t1").isEmpty())
+    }
+
+    @Test fun deletingASyncedTradeLeavesASentWriteAlone() = runBlocking {
+        dao.upsertTrades(listOf(trade("t1", 4).toEntity(SyncState.Pending, localOnly = false)))
+        val put = dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = 4, createdAtMillis = 1))
+        store.claim(dao.writeNow(put)!!)
+        dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = 4, createdAtMillis = 2))
+
+        journal.deleteTrade(dao.tradeNow("t1")!!, online = true)
+
+        val rows = dao.writesFor("t1")
+        assertEquals(listOf(put), rows.filter { it.kind == WriteKind.TradePut }.map { it.seq })
+        assertEquals(4L, rows.single { it.kind == WriteKind.TradeDelete }.baseVersion)
+        assertFalse(rows.any { it.kind == WriteKind.TradePut && it.state == WriteState.Pending })
+    }
+
+    private fun trade(id: String, version: Long) = TradeDto(
+        id = id, version = version, accountId = "acc", accountName = "IC Markets", accountCurrency = "USD",
+        instrumentId = "eurusd", symbol = "EURUSD", setupId = null, setupName = null, variantId = null, variantKey = null,
+        variantName = null, direction = TradeDto.Direction.long, status = TradeDto.Status.open, entryPrice = "1.1",
+        stopPrice = "1.095", stopPriceInitial = "1.095", targetPrice = "1.11", exitPrice = null, propertySize = "0.1",
+        openedAt = "2026-12-15T08:00:00.000Z", closedAt = null, tradingDay = "2026-12-15", session = TradeDto.Session.london,
+        commission = "0", swapFunding = "0", leverage = null, source = TradeDto.Source.manual, externalId = null,
+        brokerPnl = null, fxRateUsed = "1", riskMode = TradeDto.RiskMode.pct, riskValue = "0.5", riskAmount = "50.00",
+        plannedR = "2.00", realizedR = null, stopPips = "50.0", targetPips = "100.0", resultPips = null,
+        grossPnl = null, netPnl = null, result = null, ruleBreaks = emptyList(), ruleChecks = emptyList(),
+        exits = emptyList(), tags = emptyList(), screenshots = emptyList(), events = emptyList(), notes = null,
+        clientUpdatedAt = null, createdAt = "2026-12-15T08:00:00.000Z", updatedAt = "2026-12-15T08:00:00.000Z",
+        deletedAt = null,
+    )
 }

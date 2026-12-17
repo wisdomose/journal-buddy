@@ -135,8 +135,8 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore {
     // (a newer change merged into it), and a row removed meanwhile (a conflict, a delete) stays removed.
     // An attempt is counted once, when it is sent.
 
-    override suspend fun markSent(write: OutboxEntity) {
-        dao.markWriteSent(write.seq)
+    override suspend fun claim(write: OutboxEntity): OutboxEntity? = db.withTransaction {
+        if (dao.claimWrite(write.seq) == 0) null else dao.writeNow(write.seq)
     }
 
     override suspend fun backToPending(write: OutboxEntity, error: String) {
@@ -208,7 +208,13 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore {
     override suspend fun reviewConfirmed(write: OutboxEntity, server: DailyReviewDto) = db.withTransaction {
         dao.deleteWrite(write)
         val waiting = dao.writesFor(write.entityId).filter { it.kind == WriteKind.ReviewPut }
-        if (waiting.isEmpty()) dao.upsertReviews(listOf(ReviewEntity(server.date, server, SyncState.Synced, localOnly = false)))
-        else waiting.forEach { dao.upsertWrite(it.copy(baseVersion = server.version)) }
+        if (waiting.isEmpty()) {
+            dao.upsertReviews(listOf(ReviewEntity(server.date, server, SyncState.Synced, localOnly = false)))
+        } else {
+            // A newer change saved while this one was on its way: it goes up against the server's version.
+            waiting.forEach { dao.upsertWrite(it.copy(baseVersion = server.version)) }
+            dao.reviewNow(write.entityId)?.let { dao.upsertReviews(listOf(it.copy(localOnly = false, body = it.body.copy(version = server.version)))) }
+        }
+        Unit
     }
 }

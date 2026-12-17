@@ -44,6 +44,25 @@ object Coalesce {
 }
 
 /**
+ * What deleting a trade does to the outbox. Writes not yet on their way are dropped; one already sent
+ * is left alone, since the server may be applying it now. The server is told unless it never heard of
+ * the trade: a trade made on the phone whose create is still on its way gets its delete queued behind
+ * the create (without If-Match: the create's answer gives it the version, as for any later write).
+ */
+object TradeDeletion {
+    data class Plan(val drop: List<OutboxEntity>, val queue: OutboxEntity?)
+
+    fun plan(trade: TradeEntity, writes: List<OutboxEntity>, now: Long): Plan {
+        val inFlight = writes.any { it.state == WriteState.Sent }
+        val queue = if (trade.localOnly && !inFlight) null else OutboxEntity(
+            kind = WriteKind.TradeDelete, entityId = trade.id, payload = "",
+            baseVersion = if (trade.localOnly) null else trade.version, createdAtMillis = now,
+        )
+        return Plan(drop = writes.filter { it.state != WriteState.Sent }, queue = queue)
+    }
+}
+
+/**
  * Every change the app makes to the journal. Each goes into Room first, marked pending, with its write in
  * the outbox, in one transaction; then [kick] asks WorkManager to send the outbox (PLAN.md §9).
  */
@@ -81,13 +100,17 @@ class Journal(
         val opened = Instant.parse(put.openedAt)
         val ctx = LocalTrade.Context(account, instrument, setup, tags, rate(instrument.quoteCcy, account.accountCurrency, opened), zone())
         val local = LocalTrade.build(id, put, ctx, existing?.body, now())
-        val localOnly = existing?.localOnly ?: true
 
         db.withTransaction {
-            dao.upsertTrades(listOf(local.toEntity(SyncState.Pending, localOnly)))
+            // Read again here: a write on its way may have been confirmed since, and the server's version
+            // is what this change is now made against.
+            val current = dao.tradeNow(id)
+            val localOnly = current?.localOnly ?: true
+            dao.upsertTrades(listOf(local.toEntity(SyncState.Pending, localOnly).let { it.copy(version = current?.version ?: it.version) }))
+            // Only a write that hasn't left takes this change; one already sent leaves it a new write.
             val unsent = dao.unsentWrite(id, WriteKind.TradePut)
             // If-Match: the version this change was made against; none for a trade the server hasn't had.
-            val base = if (localOnly) null else existing?.version
+            val base = if (localOnly) null else current?.version
             dao.upsertWrite(Coalesce.next(unsent, WriteKind.TradePut, id, JbJson.encodeToString(PutTradeDto.serializer(), put), base, now().toEpochMilli()))
         }
         kick()
@@ -106,20 +129,20 @@ class Journal(
 
     suspend fun deleteTrade(trade: TradeEntity, online: Boolean) {
         if (!OfflineRules.canDelete(trade, online)) throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
-        db.withTransaction {
+        val queued = db.withTransaction {
+            val current = dao.tradeNow(trade.id) ?: return@withTransaction false
             val shots = dao.screenshotsNow(trade.id)
-            if (trade.localOnly) {
-                // Never reached the server: nothing to tell it.
-                dao.deleteWritesFor(listOf(trade.id) + shots.map { it.id })
-            } else {
-                dao.deleteWritesFor(listOf(trade.id))
-                dao.upsertWrite(OutboxEntity(kind = WriteKind.TradeDelete, entityId = trade.id, payload = "", baseVersion = trade.version, createdAtMillis = now().toEpochMilli()))
-            }
+            val plan = TradeDeletion.plan(current, dao.writesFor(trade.id), now().toEpochMilli())
+            plan.drop.forEach { dao.deleteWrite(it) }
+            // Never reached the server: its screenshots' writes have nothing to tell it either.
+            if (current.localOnly) dao.deleteUnsentWritesFor(shots.map { it.id })
+            plan.queue?.let { dao.upsertWrite(it) }
             shots.forEach { it.localPath?.let { p -> java.io.File(p).delete() } }
             dao.deleteScreenshotsOf(listOf(trade.id))
             dao.deleteTrades(listOf(trade.id))
+            plan.queue != null
         }
-        if (!trade.localOnly) kick()
+        if (queued) kick()
     }
 
     /** Screenshots copied into the app's storage ([ScreenshotFiles]); each goes last, in the order picked. */
@@ -189,7 +212,6 @@ class Journal(
     suspend fun saveReview(date: LocalDate, body: PutDailyReviewDto, online: Boolean) {
         val existing = dao.reviewNow(date.toString())
         if (!OfflineRules.canWriteReview(existing, online)) throw SaveRefused(SaveRefused.Reason.ReadOnlyOffline)
-        val localOnly = existing?.localOnly ?: true
         val shown = DailyReviewDto(
             date = date.toString(), exists = true, version = existing?.body?.version ?: 0,
             planBias = body.planBias, planNews = body.planNews, planLimits = body.planLimits, wentWell = body.wentWell,
@@ -198,9 +220,13 @@ class Journal(
             day = existing?.body?.day ?: ReviewDayDto(trades = 0, closed = 0, netR = "0", tradeIds = emptyList()),
         )
         db.withTransaction {
-            dao.upsertReviews(listOf(ReviewEntity(date.toString(), shown, SyncState.Pending, localOnly)))
+            // As for trades: read again, a write on its way may have been confirmed since.
+            val current = dao.reviewNow(date.toString())
+            val localOnly = current?.localOnly ?: true
+            val version = current?.body?.version ?: 0
+            dao.upsertReviews(listOf(ReviewEntity(date.toString(), shown.copy(version = version), SyncState.Pending, localOnly)))
             val unsent = dao.unsentWrite(date.toString(), WriteKind.ReviewPut)
-            val base = if (localOnly) null else existing?.body?.version
+            val base = if (localOnly) null else version
             dao.upsertWrite(Coalesce.next(unsent, WriteKind.ReviewPut, date.toString(), JbJson.encodeToString(PutDailyReviewDto.serializer(), body), base, now().toEpochMilli()))
         }
         kick()

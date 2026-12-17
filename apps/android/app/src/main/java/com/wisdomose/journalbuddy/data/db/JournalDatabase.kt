@@ -151,12 +151,15 @@ interface JournalDao {
     suspend fun unsentWrite(entityId: String, kind: WriteKind): OutboxEntity?
     @Query("SELECT * FROM outbox WHERE entityId = :entityId ORDER BY seq") suspend fun writesFor(entityId: String): List<OutboxEntity>
     @Upsert suspend fun upsertWrite(row: OutboxEntity): Long
-    /** A send starts: the one place an attempt is counted. */
-    @Query("UPDATE outbox SET state = 'Sent', attempts = attempts + 1 WHERE seq = :seq") suspend fun markWriteSent(seq: Long): Int
+    /** A send starts: the one place an attempt is counted. Only a pending write, or one a killed run left sent. */
+    @Query("UPDATE outbox SET state = 'Sent', attempts = attempts + 1 WHERE seq = :seq AND state IN ('Pending', 'Sent')") suspend fun claimWrite(seq: Long): Int
+    @Query("SELECT * FROM outbox WHERE seq = :seq") suspend fun writeNow(seq: Long): OutboxEntity?
     @Query("UPDATE outbox SET state = 'Pending', lastError = :error WHERE seq = :seq") suspend fun writeBackToPending(seq: Long, error: String): Int
     @Query("UPDATE outbox SET state = 'Failed', lastError = :error WHERE seq = :seq") suspend fun markWriteFailed(seq: Long, error: String): Int
     @Delete suspend fun deleteWrite(row: OutboxEntity)
     @Query("DELETE FROM outbox WHERE entityId IN (:ids)") suspend fun deleteWritesFor(ids: List<String>)
+    /** Every write of these items except one already on its way (the server may be applying it now). */
+    @Query("DELETE FROM outbox WHERE entityId IN (:ids) AND state != 'Sent'") suspend fun deleteUnsentWritesFor(ids: List<String>)
     @Query("SELECT COUNT(*) FROM outbox") fun outboxCount(): Flow<Int>
 
     // ---- Conflict notes ----

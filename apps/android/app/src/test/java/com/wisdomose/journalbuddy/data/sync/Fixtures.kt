@@ -105,7 +105,19 @@ class FakeStore : OutboxStore, SyncStore {
         if (i >= 0) outbox[i] = change(outbox[i])
         return i >= 0
     }
-    override suspend fun markSent(write: OutboxEntity) { update(write.seq) { it.copy(state = WriteState.Sent, attempts = it.attempts + 1) } }
+    /** Runs just before a claim, as a save on the phone could between the outbox reading a write and claiming it. */
+    var beforeClaim: suspend (OutboxEntity) -> Unit = {}
+    override suspend fun claim(write: OutboxEntity): OutboxEntity? {
+        beforeClaim(write)
+        val row = outbox.firstOrNull { it.seq == write.seq && it.state != WriteState.Failed } ?: return null
+        update(row.seq) { it.copy(state = WriteState.Sent, attempts = it.attempts + 1) }
+        return outbox.first { it.seq == row.seq }
+    }
+    /** What Journal does on a save: merge into the item's newest write that hasn't left, or queue a new one. */
+    fun save(write: OutboxEntity) {
+        val unsent = outbox.filter { it.entityId == write.entityId && it.kind == write.kind && it.state == WriteState.Pending }.maxByOrNull { it.seq }
+        if (unsent != null) replace(unsent.copy(payload = write.payload)) else outbox += write.copy(seq = (outbox.maxOfOrNull { it.seq } ?: 0) + 1)
+    }
     override suspend fun backToPending(write: OutboxEntity, error: String) { update(write.seq) { it.copy(state = WriteState.Pending, lastError = error) } }
     override suspend fun markFailed(write: OutboxEntity, error: String) {
         if (update(write.seq) { it.copy(state = WriteState.Failed, lastError = error) }) {
@@ -144,7 +156,11 @@ class FakeStore : OutboxStore, SyncStore {
     }
     override suspend fun screenshotFailed(shot: ScreenshotEntity) { shots[shot.id] = shots.getValue(shot.id).copy(upload = UploadState.Failed) }
     override suspend fun screenshotGone(id: String) { shots.remove(id) }
-    override suspend fun reviewConfirmed(write: OutboxEntity, server: DailyReviewDto) { remove(write); reviews[server.date] = server }
+    override suspend fun reviewConfirmed(write: OutboxEntity, server: DailyReviewDto) {
+        remove(write)
+        val waiting = outbox.filter { it.entityId == write.entityId && it.kind == WriteKind.ReviewPut }
+        if (waiting.isEmpty()) reviews[server.date] = server else waiting.forEach { replace(it.copy(baseVersion = server.version)) }
+    }
 
     override suspend fun cursor() = storedCursor
     override suspend fun clearCursor() { storedCursor = null }
@@ -170,7 +186,7 @@ class FakeGateway : Gateway {
     var uploadUrl: (ScreenshotUploadRequestDto) -> Outcome<ScreenshotUploadDto> = { r ->
         Outcome.Ok(ScreenshotUploadDto(screenshotDto(r.id, "t1").copy(status = ScreenshotDto.Status.pending), "https://r2/upload/${r.id}", "2026-12-15T10:00:00Z"))
     }
-    var putReview: (String, PutDailyReviewDto, Long?) -> Outcome<DailyReviewDto> = { date, _, _ -> Outcome.Ok(review(date)) }
+    var putReview: (String, PutDailyReviewDto, Long?) -> Outcome<DailyReviewDto> = { date, _, ifMatch -> Outcome.Ok(review(date).copy(version = (ifMatch ?: 0) + 1)) }
     var pages: MutableList<Outcome<SyncDto>> = mutableListOf()
     var rates: (String, String) -> Outcome<List<FxRateDto>> = { _, _ -> Outcome.Ok(emptyList()) }
     val contentTypes = mutableListOf<String>()
@@ -179,7 +195,7 @@ class FakeGateway : Gateway {
         calls += "PUT /trades/$id If-Match=$ifMatch clientUpdatedAt=${body.clientUpdatedAt}"
         return putTrade.invoke(id, body, ifMatch)
     }
-    override suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit> { calls += "DELETE /trades/$id"; return Outcome.Ok(Unit) }
+    override suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit> { calls += "DELETE /trades/$id If-Match=$ifMatch"; return Outcome.Ok(Unit) }
     override suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto): Outcome<ScreenshotUploadDto> {
         calls += "upload-url ${request.id}"
         return uploadUrl.invoke(request)

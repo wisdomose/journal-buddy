@@ -15,12 +15,18 @@ import com.wisdomose.journalbuddy.data.db.UploadState
 import com.wisdomose.journalbuddy.data.db.WriteKind
 import java.io.File
 
-/** What the outbox needs from the phone's store; [RoomOutboxStore] on the phone, a fake in tests. */
+/** What the outbox needs from the phone's store; [com.wisdomose.journalbuddy.data.db.RoomStore] on the phone, a fake in tests. */
 interface OutboxStore {
     /** Writes not yet confirmed and not failed, oldest first. A write left `Sent` by a killed run is sent again. */
     suspend fun writes(): List<OutboxEntity>
-    /** The write is on its way; this counts one attempt. The others change only its state and error. */
-    suspend fun markSent(write: OutboxEntity)
+    /**
+     * Claims [write] for sending, atomically: it becomes `Sent` (one attempt counted) only if it is still
+     * pending, or `Sent` by a run that was killed. Returns the row as claimed, which is what gets sent: a
+     * newer change merged into it after [write] was read goes with it, and a change saved from now on
+     * becomes a new pending write. Null when the write is gone (confirmed, dropped, deleted) or failed.
+     * The others change only the row's state and error.
+     */
+    suspend fun claim(write: OutboxEntity): OutboxEntity?
     suspend fun backToPending(write: OutboxEntity, error: String)
     suspend fun markFailed(write: OutboxEntity, error: String)
     suspend fun remove(write: OutboxEntity)
@@ -72,6 +78,15 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
     private val tried = mutableSetOf<Long>()
 
     /**
+     * Items whose write was put back for a retry in this run. Their later writes wait for the next run:
+     * sent now, they would go without the version the first one gets back (If-Match from before it, or
+     * none for a new trade) and come back as a false conflict.
+     */
+    private val held = mutableSetOf<Pair<WriteKind, String>>()
+
+    private fun itemOf(write: OutboxEntity) = (if (write.kind == WriteKind.TradeDelete) WriteKind.TradePut else write.kind) to write.entityId
+
+    /**
      * Why the run stopped early: no connection, or a 429. Nothing else would get through, so the steps
      * after it are not tried either. Null while the run goes on.
      */
@@ -86,14 +101,23 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
         return Drain.Retry
     }
 
-    private suspend fun next(vararg kinds: WriteKind): OutboxEntity? =
-        store.writes().firstOrNull { it.kind in kinds && tried.add(it.seq) }
+    /** The next write of [kinds] to send in this run, claimed; null when there is none. */
+    private suspend fun next(vararg kinds: WriteKind): OutboxEntity? {
+        while (true) {
+            val write = store.writes().firstOrNull { it.kind in kinds && itemOf(it) !in held && tried.add(it.seq) } ?: return null
+            store.claim(write)?.let { return it }
+        }
+    }
+
+    private suspend fun putBack(write: OutboxEntity, outcome: Outcome.Retry) {
+        store.backToPending(write, outcome.reason)
+        held += itemOf(write)
+    }
 
     suspend fun sendTrades(): Drain {
         var result = Drain.Done
         while (true) {
             val write = next(WriteKind.TradePut, WriteKind.TradeDelete) ?: break
-            store.markSent(write)
             val outcome: Outcome<Any> = when (write.kind) {
                 WriteKind.TradePut -> gateway.putTrade(write.entityId, JbJson.decodeFromString(PutTradeDto.serializer(), write.payload), write.baseVersion)
                 else -> gateway.deleteTrade(write.entityId, write.baseVersion)
@@ -108,7 +132,7 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
                 }
                 is Outcome.Conflict -> store.tradeConflict(write, outcome.current as? TradeDto)
                 is Outcome.Retry -> {
-                    store.backToPending(write, outcome.reason)
+                    putBack(write, outcome)
                     result = Drain.Retry
                     if (outcome.stopsRun) return halted(outcome)
                 }
@@ -222,14 +246,13 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
         var result = Drain.Done
         while (true) {
             val write = next(WriteKind.ReviewPut) ?: break
-            store.markSent(write)
             val body = JbJson.decodeFromString(PutDailyReviewDto.serializer(), write.payload)
             when (val outcome = gateway.putReview(write.entityId, body, write.baseVersion)) {
                 is Outcome.Ok -> store.reviewConfirmed(write, outcome.value)
                 // A review for the day was written elsewhere meanwhile: the server's copy wins.
                 is Outcome.Conflict -> (outcome.current as? DailyReviewDto)?.let { store.reviewConfirmed(write, it) } ?: store.remove(write)
                 is Outcome.Retry -> {
-                    store.backToPending(write, outcome.reason)
+                    putBack(write, outcome)
                     result = Drain.Retry
                     if (outcome.stopsRun) return halted(outcome)
                 }

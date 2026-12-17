@@ -9,6 +9,7 @@ import com.wisdomose.journalbuddy.data.db.WriteKind
 import com.wisdomose.journalbuddy.data.db.WriteState
 import com.wisdomose.journalbuddy.data.db.toEntity
 import com.wisdomose.journalbuddy.data.journal.Coalesce
+import com.wisdomose.journalbuddy.data.journal.TradeDeletion
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -373,5 +374,179 @@ class OutboxTest {
         assertEquals(Drain.Retry, outbox.sendAll())
         assertEquals(1, gateway.calls.size)
         assertNull(outbox.retryAfterMillis)
+    }
+
+    // ---- Issue #4: lost edits and false conflicts ----
+
+    private fun reviewPut(wentWell: String) =
+        JbJson.encodeToString(PutDailyReviewDto.serializer(), PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:00:00.000Z", wentWell = wentWell))
+
+    @Test
+    fun `a save merged into a write after it was read is sent with it, not the older copy`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null, notes = "first")
+        store.beforeClaim = { store.save(putWrite(0, "t1", null, notes = "second")) }
+        val sent = mutableListOf<String?>()
+        gateway.putTrade = { id, body, _ -> sent += body.notes; Outcome.Ok(trade(id, version = 1, notes = body.notes)) }
+
+        outbox.sendTrades()
+
+        assertEquals(listOf<String?>("second"), sent)
+        assertEquals("second", store.trades.getValue("t1").body.notes)
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `a save while a trade write is on its way becomes a new write, sent after it against the new version`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null, notes = "first")
+        val sent = mutableListOf<String>()
+        gateway.putTrade = { id, body, ifMatch ->
+            sent += "${body.notes} If-Match=$ifMatch"
+            if (body.notes == "first") {
+                store.save(putWrite(0, "t1", null, notes = "second"))
+                store.trades["t1"] = store.trades.getValue("t1").copy(body = trade("t1", notes = "second"))
+            }
+            Outcome.Ok(trade(id, version = (ifMatch ?: 0) + 1, notes = body.notes))
+        }
+
+        outbox.sendTrades()
+
+        assertEquals(listOf("first If-Match=null", "second If-Match=1"), sent)
+        val row = store.trades.getValue("t1")
+        assertEquals("second", row.body.notes)
+        assertEquals(2, row.version)
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `the phone keeps the newer save while the older write's answer comes back`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null, notes = "first")
+        gateway.putTrade = { id, body, ifMatch ->
+            if (body.notes == "first") {
+                store.save(putWrite(0, "t1", null, notes = "second"))
+                store.trades["t1"] = store.trades.getValue("t1").copy(body = trade("t1", notes = "second"))
+                Outcome.Ok(trade(id, version = 1, notes = "first"))
+            } else Outcome.Retry("http 502")
+        }
+
+        outbox.sendTrades()
+
+        val row = store.trades.getValue("t1")
+        assertEquals("the server's answer to the first doesn't replace the second", "second", row.body.notes)
+        assertFalse(row.localOnly)
+        assertEquals(1L, store.outbox.single().baseVersion)
+    }
+
+    @Test
+    fun `a save while a review is on its way becomes a new write, sent after it against the new version`() = runTest {
+        store.outbox += OutboxEntity(seq = 1, kind = WriteKind.ReviewPut, entityId = "2026-12-15", payload = reviewPut("first"), baseVersion = null, createdAtMillis = 1)
+        val sent = mutableListOf<String>()
+        gateway.putReview = { date, body, ifMatch ->
+            sent += "${body.wentWell} If-Match=$ifMatch"
+            if (body.wentWell == "first") store.save(OutboxEntity(kind = WriteKind.ReviewPut, entityId = date, payload = reviewPut("second"), baseVersion = null, createdAtMillis = 2))
+            Outcome.Ok(review(date).copy(version = (ifMatch ?: 0) + 1, wentWell = body.wentWell))
+        }
+
+        outbox.sendReviews()
+
+        assertEquals(listOf("first If-Match=null", "second If-Match=1"), sent)
+        assertEquals("second", store.reviews.getValue("2026-12-15").wentWell)
+    }
+
+    @Test
+    fun `after a retry, the same trade's later writes wait for the next run, and the others still go`() = runTest {
+        localTrade("t1"); localTrade("t2")
+        store.outbox += putWrite(1, "t1", null, notes = "first")
+        store.outbox += putWrite(2, "t1", null, notes = "second")
+        store.outbox += putWrite(3, "t2", null)
+        var failT1 = true
+        gateway.putTrade = { id, _, ifMatch ->
+            if (id == "t1" && failT1) Outcome.Retry("http 502") else Outcome.Ok(trade(id, version = (ifMatch ?: 0) + 1))
+        }
+
+        assertEquals(Drain.Retry, outbox.sendTrades())
+
+        assertEquals(listOf("PUT /trades/t1 If-Match=null", "PUT /trades/t2 If-Match=null"), gateway.calls.map { it.substringBefore(" clientUpdatedAt") })
+        assertEquals(listOf(1L, 2L), store.outbox.map { it.seq })
+
+        // The next run: the first goes, then the second against the version it got back. No conflict.
+        gateway.calls.clear()
+        failT1 = false
+        assertEquals(Drain.Done, Outbox(gateway, store).sendTrades())
+        assertEquals(listOf("PUT /trades/t1 If-Match=null", "PUT /trades/t1 If-Match=1"), gateway.calls.map { it.substringBefore(" clientUpdatedAt") })
+        assertTrue(store.notes.isEmpty())
+    }
+
+    @Test
+    fun `after a retry, a trade's delete waits for the next run too`() = runTest {
+        localTrade("t1", version = 3, localOnly = false)
+        store.outbox += putWrite(1, "t1", 3)
+        store.outbox += OutboxEntity(seq = 2, kind = WriteKind.TradeDelete, entityId = "t1", payload = "", baseVersion = 3, createdAtMillis = 2)
+        gateway.putTrade = { _, _, _ -> Outcome.Retry("http 502") }
+
+        outbox.sendTrades()
+
+        assertEquals(1, gateway.calls.size)
+    }
+
+    @Test
+    fun `after a retry, the same day's later review waits for the next run`() = runTest {
+        store.outbox += OutboxEntity(seq = 1, kind = WriteKind.ReviewPut, entityId = "2026-12-15", payload = reviewPut("a"), baseVersion = null, createdAtMillis = 1)
+        store.outbox += OutboxEntity(seq = 2, kind = WriteKind.ReviewPut, entityId = "2026-12-15", payload = reviewPut("b"), baseVersion = null, createdAtMillis = 2)
+        store.outbox += OutboxEntity(seq = 3, kind = WriteKind.ReviewPut, entityId = "2026-12-16", payload = reviewPut("c"), baseVersion = null, createdAtMillis = 3)
+        gateway.putReview = { date, _, _ -> if (date == "2026-12-15") Outcome.Retry("http 502") else Outcome.Ok(review(date)) }
+
+        outbox.sendReviews()
+
+        assertEquals(listOf("PUT /reviews/2026-12-15 If-Match=null", "PUT /reviews/2026-12-16 If-Match=null"), gateway.calls)
+    }
+
+    @Test
+    fun `deleting a trade made on the phone that never left drops its writes and tells the server nothing`() {
+        val t = trade("t1", 0).toEntity(SyncState.Pending, localOnly = true)
+        val plan = TradeDeletion.plan(t, listOf(putWrite(1, "t1", null)), now = 5)
+        assertEquals(listOf(1L), plan.drop.map { it.seq })
+        assertNull(plan.queue)
+    }
+
+    @Test
+    fun `deleting a trade made on the phone while its create is on its way queues the delete after it`() {
+        val t = trade("t1", 0).toEntity(SyncState.Pending, localOnly = true)
+        val sent = putWrite(1, "t1", null).copy(state = WriteState.Sent)
+        val plan = TradeDeletion.plan(t, listOf(sent, putWrite(2, "t1", null)), now = 5)
+        assertEquals("the sent create is left alone", listOf(2L), plan.drop.map { it.seq })
+        assertEquals(WriteKind.TradeDelete, plan.queue!!.kind)
+        assertNull("the create's answer gives it the version", plan.queue!!.baseVersion)
+    }
+
+    @Test
+    fun `deleting a synced trade leaves a write on its way alone and queues the delete with its version`() {
+        val t = trade("t1", 4).toEntity(SyncState.Pending, localOnly = false)
+        val sent = putWrite(1, "t1", 4).copy(state = WriteState.Sent)
+        val plan = TradeDeletion.plan(t, listOf(sent, putWrite(2, "t1", 4)), now = 5)
+        assertEquals(listOf(2L), plan.drop.map { it.seq })
+        assertEquals(4L, plan.queue!!.baseVersion)
+    }
+
+    @Test
+    fun `a trade made on the phone and deleted while its create was on its way doesn't come back`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { id, _, _ ->
+            // The user deletes it now, as Journal.deleteTrade does.
+            val plan = TradeDeletion.plan(store.trades.getValue(id), store.outbox.filter { it.entityId == id }, now = 9)
+            store.outbox.removeAll { w -> plan.drop.any { it.seq == w.seq } }
+            store.outbox += plan.queue!!.copy(seq = 2)
+            store.trades.remove(id)
+            Outcome.Ok(trade(id, version = 1))
+        }
+
+        assertEquals(Drain.Done, outbox.sendTrades())
+
+        assertEquals("DELETE /trades/t1 If-Match=1", gateway.calls.last())
+        assertFalse(store.trades.containsKey("t1"))
+        assertTrue(store.outbox.isEmpty())
     }
 }
