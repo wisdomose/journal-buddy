@@ -77,6 +77,8 @@ class RoomStoreOutboxTest {
         val calls = mutableListOf<String>()
         override suspend fun putTrade(id: String, body: com.wisdomose.journalbuddy.api.models.PutTradeDto, ifMatch: Long?): Outcome<TradeDto> { calls += "PUT $id $ifMatch"; return put }
         override suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit> { calls += "DELETE $id $ifMatch"; return delete }
+        override suspend fun getTrade(id: String) = error("not used")
+        override suspend fun getReview(date: String) = error("not used")
         override suspend fun uploadUrl(tradeId: String, request: com.wisdomose.journalbuddy.api.models.ScreenshotUploadRequestDto) = error("not used")
         override suspend fun putBytes(url: String, file: java.io.File, contentType: String) = error("not used")
         override suspend fun confirmScreenshot(tradeId: String, id: String) = error("not used")
@@ -188,6 +190,61 @@ class RoomStoreOutboxTest {
         store.tradeSaveConflict("t1", "{\"notes\":\"mine\"}", trade("t1", 7))
         assertEquals(7, dao.tradeNow("t1")!!.version)
         assertEquals(1, db.query("SELECT * FROM conflict_notes WHERE tradeId = 't1'", null).use { it.count })
+    }
+
+    // ---- Issue #6 ----
+
+    @Test fun retryPutsAFailedTradeAndItsScreenshotsBackInTheOutbox() = runBlocking {
+        dao.upsertTrades(listOf(trade("t1", 0).toEntity(SyncState.Failed, localOnly = true)))
+        dao.upsertWrite(OutboxEntity(kind = WriteKind.TradePut, entityId = "t1", payload = "{}", baseVersion = null, state = WriteState.Failed, lastError = "x", createdAtMillis = 1))
+        val file = java.io.File.createTempFile("shot", ".png").apply { writeBytes(byteArrayOf(1)); deleteOnExit() }
+        dao.upsertScreenshots(listOf(ScreenshotEntity("s1", "t1", 0, null, "image/png", 1, 1, 1, file.path, null, UploadState.Failed, 0)))
+
+        journal.retryTrade("t1")
+
+        assertEquals(WriteState.Pending, dao.writesFor("t1").single().state)
+        assertNull(dao.writesFor("t1").single().lastError)
+        assertEquals(SyncState.Pending, dao.tradeNow("t1")!!.sync)
+        assertEquals(UploadState.Local, dao.screenshotNow("s1")!!.upload)
+    }
+
+    @Test fun refusingAWriteFoldsTheItemsLaterWritesIntoIt() = runBlocking {
+        val first = write("v1")
+        val second = dao.upsertWrite(OutboxEntity(kind = WriteKind.ReviewPut, entityId = "2026-12-15", payload = "v2", baseVersion = null, createdAtMillis = 2))
+        store.claim(first)
+
+        store.markFailed(first, "x")
+
+        val rows = dao.writesFor("2026-12-15")
+        assertEquals(listOf(first.seq), rows.map { it.seq })
+        assertEquals("v2", rows.single().payload)
+        assertNull(dao.writeNow(second))
+    }
+
+    @Test fun aSaveAfterARefusalIsTheRetry() = runBlocking {
+        val date = java.time.LocalDate.parse("2026-12-15")
+        journal.saveReview(date, PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:00:00.000Z", wentWell = "first"), online = true)
+        val w = store.claim(dao.outboxNow().single())!!
+        store.markFailed(w, "x")
+
+        journal.saveReview(date, PutDailyReviewDto(clientUpdatedAt = "2026-12-15T20:01:00.000Z", wentWell = "second"), online = true)
+
+        val row = dao.writesFor("2026-12-15").single()
+        assertEquals(w.seq, row.seq)
+        assertEquals(WriteState.Pending, row.state)
+        assertTrue(row.payload.contains("second"))
+    }
+
+    @Test fun aReviewConflictKeepsTheServersReviewAndTheNote() = runBlocking {
+        val w = write("{\"wentWell\":\"mine\"}")
+        store.reviewConflict(w, com.wisdomose.journalbuddy.api.models.DailyReviewDto(
+            date = "2026-12-15", exists = true, version = 3, planBias = null, planNews = null, planLimits = null, wentWell = "theirs",
+            wentWrong = null, doDifferently = null, sleep = null, focus = null, patience = null, reviewedAt = null,
+            clientUpdatedAt = null, day = com.wisdomose.journalbuddy.api.models.ReviewDayDto(trades = 0, closed = 0, netR = "0", tradeIds = emptyList()),
+        ))
+        assertEquals("theirs", dao.reviewNow("2026-12-15")!!.body.wentWell)
+        assertTrue(dao.writesFor("2026-12-15").isEmpty())
+        assertEquals(1, db.query("SELECT * FROM review_notes WHERE date = '2026-12-15'", null).use { it.count })
     }
 
     private fun trade(id: String, version: Long) = TradeDto(

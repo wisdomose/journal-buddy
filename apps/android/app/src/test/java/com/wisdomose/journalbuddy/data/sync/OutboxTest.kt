@@ -549,4 +549,161 @@ class OutboxTest {
         assertFalse(store.trades.containsKey("t1"))
         assertTrue(store.outbox.isEmpty())
     }
+
+    // ---- Issue #6: failed writes, review conflicts, skipped sync pages ----
+
+    private fun reviewWriteOf(seq: Long, date: String, text: String) = OutboxEntity(
+        seq = seq, kind = WriteKind.ReviewPut, entityId = date, payload = reviewPut(text), baseVersion = 1, createdAtMillis = seq,
+    )
+
+    @Test
+    fun `a refused change to a synced trade fetches the server's copy, which wins, and keeps the change as a note`() = runTest {
+        localTrade("t1", version = 4, localOnly = false)
+        store.outbox += putWrite(1, "t1", 4, notes = "closed offline")
+        gateway.putTrade = { _, _, _ -> Outcome.Refused(422, "exit_after_now") }
+
+        assertEquals(Drain.Done, outbox.sendTrades())
+
+        assertEquals("GET /trades/t1", gateway.calls.last())
+        val row = store.trades.getValue("t1")
+        assertEquals(9, row.version)
+        assertEquals(SyncState.Synced, row.sync)
+        assertTrue(store.outbox.isEmpty())
+        assertTrue(store.notes.single().second.contains("closed offline"))
+    }
+
+    @Test
+    fun `a failed write whose server copy can't be fetched yet is fetched on a later run`() = runTest {
+        localTrade("t1", version = 4, localOnly = false)
+        store.outbox += putWrite(1, "t1", 4).copy(state = WriteState.Failed) // left by an older version of the app
+        gateway.getTrade = { Outcome.Retry("http 502") }
+
+        assertEquals(Drain.Retry, outbox.sendTrades())
+        assertEquals(WriteState.Failed, store.outbox.single().state)
+
+        gateway.getTrade = { id -> Outcome.Ok(trade(id, version = 9)) }
+        assertEquals(Drain.Done, Outbox(gateway, store).sendTrades())
+        assertTrue(store.outbox.isEmpty())
+        assertEquals(9, store.trades.getValue("t1").version)
+    }
+
+    @Test
+    fun `a synced trade deleted on the server meanwhile is dropped when its failed write is resolved`() = runTest {
+        localTrade("t1", version = 4, localOnly = false)
+        store.outbox += putWrite(1, "t1", 4)
+        gateway.putTrade = { _, _, _ -> Outcome.Refused(422, "x") }
+        gateway.getTrade = { Outcome.Refused(404, "not_found") }
+
+        outbox.sendTrades()
+
+        assertFalse(store.trades.containsKey("t1"))
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `a trade made on the phone and refused stays, failed, with nothing fetched`() = runTest {
+        localTrade("t1")
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { _, _, _ -> Outcome.Refused(422, "x") }
+
+        outbox.sendTrades()
+
+        assertEquals(SyncState.Failed, store.trades.getValue("t1").sync)
+        assertEquals(WriteState.Failed, store.outbox.single().state)
+        assertFalse(gateway.calls.any { it.startsWith("GET") })
+    }
+
+    @Test
+    fun `a refused write's later writes for the same trade are folded into it, not sent`() = runTest {
+        localTrade("t1"); localTrade("t2")
+        store.outbox += putWrite(1, "t1", null, notes = "first")
+        store.outbox += putWrite(2, "t1", null, notes = "second")
+        store.outbox += putWrite(3, "t2", null)
+        gateway.putTrade = { id, _, _ -> if (id == "t1") Outcome.Refused(422, "x") else Outcome.Ok(trade(id)) }
+
+        outbox.sendTrades()
+
+        assertEquals(1, gateway.calls.count { it.startsWith("PUT /trades/t1") })
+        val failed = store.outbox.single()
+        assertEquals(1L, failed.seq)
+        assertEquals(WriteState.Failed, failed.state)
+        assertTrue("a retry sends the newest change", failed.payload.contains("second"))
+        assertEquals(SyncState.Synced, store.trades.getValue("t2").sync)
+    }
+
+    @Test
+    fun `a trade deleted on the phone while its refused create was on its way leaves nothing behind`() = runTest {
+        store.outbox += putWrite(1, "t1", null)
+        gateway.putTrade = { _, _, _ -> Outcome.Refused(422, "x") }
+        outbox.sendTrades()
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `a 409 without the server's copy fetches the trade by id`() = runTest {
+        localTrade("t1", version = 4, localOnly = false)
+        store.outbox += putWrite(1, "t1", 4, notes = "mine")
+        gateway.putTrade = { _, _, _ -> Outcome.Conflict(null) }
+
+        outbox.sendTrades()
+
+        assertEquals("GET /trades/t1", gateway.calls.last())
+        assertEquals(9, store.trades.getValue("t1").version)
+        assertTrue(store.notes.single().second.contains("mine"))
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `a review 409 keeps the server's review and the phone's text as a note`() = runTest {
+        store.reviews["2026-12-15"] = review("2026-12-15")
+        store.outbox += reviewWriteOf(1, "2026-12-15", "mine")
+        gateway.putReview = { date, _, _ -> Outcome.Conflict(review(date).copy(version = 3, wentWell = "theirs")) }
+
+        assertEquals(Drain.Done, outbox.sendReviews())
+
+        assertEquals("theirs", store.reviews.getValue("2026-12-15").wentWell)
+        val (date, local) = store.reviewNotes.single()
+        assertEquals("2026-12-15", date)
+        assertTrue(local.contains("mine"))
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `a review 409 without the server's copy fetches the review`() = runTest {
+        store.reviews["2026-12-15"] = review("2026-12-15")
+        store.outbox += reviewWriteOf(1, "2026-12-15", "mine")
+        gateway.putReview = { _, _, _ -> Outcome.Conflict(null) }
+
+        outbox.sendReviews()
+
+        assertEquals("GET /reviews/2026-12-15", gateway.calls.last())
+        assertEquals("server", store.reviews.getValue("2026-12-15").wentWell)
+        assertTrue(store.reviewNotes.single().second.contains("mine"))
+    }
+
+    @Test
+    fun `a refused change to a synced review fetches the server's, and keeps the phone's as a note`() = runTest {
+        store.reviews["2026-12-15"] = review("2026-12-15")
+        store.outbox += reviewWriteOf(1, "2026-12-15", "mine")
+        gateway.putReview = { _, _, _ -> Outcome.Refused(422, "x") }
+
+        assertEquals(Drain.Done, outbox.sendReviews())
+
+        assertEquals("server", store.reviews.getValue("2026-12-15").wentWell)
+        assertEquals(1, store.reviewNotes.size)
+        assertTrue(store.outbox.isEmpty())
+    }
+
+    @Test
+    fun `a review written on the phone and refused stays failed`() = runTest {
+        store.reviews["2026-12-15"] = review("2026-12-15")
+        store.localReviews += "2026-12-15"
+        store.outbox += reviewWriteOf(1, "2026-12-15", "mine")
+        gateway.putReview = { _, _, _ -> Outcome.Refused(422, "x") }
+
+        outbox.sendReviews()
+
+        assertEquals(WriteState.Failed, store.outbox.single().state)
+        assertFalse(gateway.calls.any { it.startsWith("GET") })
+    }
 }

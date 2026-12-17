@@ -121,8 +121,26 @@ class FakeStore : OutboxStore, SyncStore, com.wisdomose.journalbuddy.data.journa
     override suspend fun backToPending(write: OutboxEntity, error: String) { update(write.seq) { it.copy(state = WriteState.Pending, lastError = error) } }
     override suspend fun markFailed(write: OutboxEntity, error: String) {
         if (update(write.seq) { it.copy(state = WriteState.Failed, lastError = error) }) {
+            val later = outbox.filter { it.entityId == write.entityId && it.kind == write.kind && it.seq > write.seq && it.state == WriteState.Pending }
+            later.maxByOrNull { it.seq }?.let { newest -> update(write.seq) { it.copy(payload = newest.payload) } }
+            outbox.removeAll { w -> later.any { it.seq == w.seq } }
             trades[write.entityId]?.let { trades[it.id] = it.copy(sync = SyncState.Failed) }
         }
+    }
+    override suspend fun failedWrites() = outbox.filter { it.state == WriteState.Failed }.sortedBy { it.seq }
+
+    /** Days whose review was written on the phone and never reached the server. */
+    val localReviews = mutableSetOf<String>()
+    val reviewNotes = mutableListOf<Pair<String, String>>()
+    override suspend fun review(date: String) = reviews[date]?.let {
+        com.wisdomose.journalbuddy.data.db.ReviewEntity(date, it, SyncState.Pending, localOnly = date in localReviews)
+    }
+    override suspend fun reviewConflict(write: OutboxEntity, server: DailyReviewDto) {
+        val writes = outbox.filter { it.entityId == write.entityId && it.kind == WriteKind.ReviewPut }
+        reviewNotes += write.entityId to (writes + write).maxBy { it.seq }.payload
+        outbox.removeAll { it.entityId == write.entityId && it.kind == WriteKind.ReviewPut }
+        reviews[server.date] = server
+        localReviews -= server.date
     }
     override suspend fun remove(write: OutboxEntity) { outbox.removeAll { it.seq == write.seq } }
 
@@ -208,6 +226,10 @@ class FakeGateway : Gateway {
         return putTrade.invoke(id, body, ifMatch)
     }
     var deleteTrade: (String, Long?) -> Outcome<Unit> = { _, _ -> Outcome.Ok(Unit) }
+    var getTrade: (String) -> Outcome<TradeDto> = { id -> Outcome.Ok(trade(id, version = 9, notes = "server")) }
+    var getReview: (String) -> Outcome<DailyReviewDto> = { date -> Outcome.Ok(review(date).copy(version = 9, wentWell = "server")) }
+    override suspend fun getTrade(id: String): Outcome<TradeDto> { calls += "GET /trades/$id"; return getTrade.invoke(id) }
+    override suspend fun getReview(date: String): Outcome<DailyReviewDto> { calls += "GET /reviews/$date"; return getReview.invoke(date) }
     override suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit> { calls += "DELETE /trades/$id If-Match=$ifMatch"; return deleteTrade.invoke(id, ifMatch) }
     override suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto): Outcome<ScreenshotUploadDto> {
         calls += "upload-url ${request.id}"

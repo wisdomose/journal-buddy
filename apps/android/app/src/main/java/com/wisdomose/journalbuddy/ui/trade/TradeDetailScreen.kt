@@ -113,6 +113,9 @@ class TradeDetailViewModel(c: AppContainer, val id: String) : JournalViewModel(c
     }
     fun dismiss(note: ConflictNoteEntity) = viewModelScope.launch { c.journal.dismissConflict(note) }
 
+    /** Sends a trade made here that the server refused again, with its screenshots. */
+    fun retry() = viewModelScope.launch { c.journal.retryTrade(id) }
+
     fun close(trade: TradeDto, price: String, at: String, onDone: () -> Unit) = viewModelScope.launch {
         try {
             c.journal.closeTrade(trade, UuidV7.new(), price, at, online.value)
@@ -185,7 +188,14 @@ fun TradeDetailScreen(id: String, onBack: () -> Unit) {
                     if (t.status == TradeDto.Status.open) Text(stringResource(R.string.trade_open), style = text(24, FontWeight.Medium, JbColors.sub))
                     else Text(Format.r(t.realizedR), style = text(24, FontWeight.Medium, resultColor(t.resultSign())), modifier = Modifier.testTag("trade-r"))
                 }
-                if (e.sync != SyncState.Synced) NotSyncedMarker(failed = e.sync == SyncState.Failed)
+                if (e.sync == SyncState.Failed && e.localOnly) {
+                    // Made on this phone and refused by the server: send it again, or drop it.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NotSyncedMarker(failed = true)
+                        SmallButton(stringResource(R.string.retry), { vm.retry() }, modifier = Modifier.testTag("trade-retry"))
+                        SmallButton(stringResource(R.string.discard), { deleting = true }, modifier = Modifier.testTag("trade-discard"))
+                    }
+                } else if (e.sync != SyncState.Synced) NotSyncedMarker(failed = e.sync == SyncState.Failed)
             }
         }
         notes.forEach { note -> item(key = "note-${note.id}") { ConflictNote(note, t) { vm.dismiss(note) } } }

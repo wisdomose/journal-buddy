@@ -150,6 +150,11 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore, Synce
 
     override suspend fun markFailed(write: OutboxEntity, error: String) = db.withTransaction {
         if (dao.markWriteFailed(write.seq, error) > 0) {
+            // Later unsent writes of the same item fold into the failed one: the newest change is what a
+            // retry sends.
+            val later = dao.writesFor(write.entityId).filter { it.seq > write.seq && it.kind == write.kind && it.state == WriteState.Pending }
+            later.maxByOrNull { it.seq }?.let { newest -> dao.writeNow(write.seq)?.let { dao.upsertWrite(it.copy(payload = newest.payload)) } }
+            later.forEach { dao.deleteWrite(it) }
             when (write.kind) {
                 WriteKind.TradePut, WriteKind.TradeDelete -> dao.tradeNow(write.entityId)?.let { dao.upsertTrades(listOf(it.copy(sync = SyncState.Failed))) }
                 WriteKind.ReviewPut -> dao.reviewNow(write.entityId)?.let { dao.upsertReviews(listOf(it.copy(sync = SyncState.Failed))) }
@@ -160,6 +165,19 @@ class RoomStore(private val db: JournalDatabase) : SyncStore, OutboxStore, Synce
     }
 
     override suspend fun remove(write: OutboxEntity) = dao.deleteWrite(write)
+
+    override suspend fun failedWrites(): List<OutboxEntity> = dao.failedWrites()
+
+    override suspend fun review(date: String): ReviewEntity? = dao.reviewNow(date)
+
+    override suspend fun reviewConflict(write: OutboxEntity, server: DailyReviewDto) = db.withTransaction {
+        val writes = dao.writesFor(write.entityId).filter { it.kind == WriteKind.ReviewPut }
+        val newest = (writes + write).maxBy { it.seq }
+        dao.upsertReviewNote(ReviewNoteEntity(date = write.entityId, createdAtMillis = System.currentTimeMillis(), local = newest.payload))
+        writes.forEach { dao.deleteWrite(it) }
+        dao.deleteWrite(write)
+        dao.upsertReviews(listOf(ReviewEntity(server.date, server, SyncState.Synced, localOnly = false)))
+    }
 
     override suspend fun tradeConfirmed(write: OutboxEntity, server: TradeDto) = db.withTransaction {
         dao.deleteWrite(write)

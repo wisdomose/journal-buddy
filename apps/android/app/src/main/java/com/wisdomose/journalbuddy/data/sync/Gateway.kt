@@ -60,6 +60,9 @@ sealed interface Outcome<out T> {
 interface Gateway {
     suspend fun putTrade(id: String, body: PutTradeDto, ifMatch: Long?): Outcome<TradeDto>
     suspend fun deleteTrade(id: String, ifMatch: Long?): Outcome<Unit>
+    /** The server's copy of one trade: what a sync page skipped while the phone had a write for it. */
+    suspend fun getTrade(id: String): Outcome<TradeDto>
+    suspend fun getReview(date: String): Outcome<DailyReviewDto>
     suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto): Outcome<ScreenshotUploadDto>
     /**
      * PUT of the file's bytes to a presigned URL, with exactly the Content-Type that was signed. A 403
@@ -90,6 +93,10 @@ class RetrofitGateway(
 
     override suspend fun deleteTrade(id: String, ifMatch: Long?) =
         call(TradeConflictDto.serializer(), { it.current }) { trades.tradesDelete(id, ifMatch?.toString()) }
+
+    override suspend fun getTrade(id: String) = call { trades.tradesGet(id) }
+
+    override suspend fun getReview(date: String) = call { reviews.reviewsGet(date) }
 
     override suspend fun uploadUrl(tradeId: String, request: ScreenshotUploadRequestDto) =
         call { screenshots.screenshotsUploadUrl(tradeId, request) }

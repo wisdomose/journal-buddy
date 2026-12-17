@@ -55,8 +55,8 @@ object TradeRoute {
 
 /**
  * Coalescing (PLAN.md §9's queue): a newer change to an item replaces its write that hasn't left yet,
- * keeping its place, the version it was made against and nothing else. A write already on its way is
- * left alone and the new one queues behind it.
+ * or the one the server refused (the change is then its retry), keeping its place, the version it was
+ * made against and nothing else. A write already on its way is left alone and the new one queues behind it.
  */
 object Coalesce {
     fun next(unsent: OutboxEntity?, kind: WriteKind, entityId: String, payload: String, baseVersion: Long?, now: Long): OutboxEntity =
@@ -175,6 +175,21 @@ class Journal(
             plan.queue != null
         }
         if (queued) kick()
+    }
+
+    /**
+     * Retry for a trade made on the phone that the server refused (PLAN.md §9, issue #6): its failed write
+     * goes back in the outbox, and so do its screenshots, which follow it. Discard is [deleteTrade].
+     */
+    suspend fun retryTrade(id: String) {
+        db.withTransaction {
+            val trade = dao.tradeNow(id) ?: return@withTransaction
+            dao.retryWritesFor(id)
+            dao.upsertTrades(listOf(trade.copy(sync = SyncState.Pending)))
+            val shots = dao.screenshotsNow(id).filter { it.upload == UploadState.Failed && it.localPath?.let { p -> java.io.File(p).exists() } == true }
+            if (shots.isNotEmpty()) dao.upsertScreenshots(shots.map { it.copy(upload = UploadState.Local) })
+        }
+        kick()
     }
 
     /** The server's trade, or the reason it wasn't saved. */

@@ -9,6 +9,7 @@ import com.wisdomose.journalbuddy.api.models.ScreenshotUploadRequestDto
 import com.wisdomose.journalbuddy.api.models.TradeDto
 import com.wisdomose.journalbuddy.data.api.JbJson
 import com.wisdomose.journalbuddy.data.db.OutboxEntity
+import com.wisdomose.journalbuddy.data.db.ReviewEntity
 import com.wisdomose.journalbuddy.data.db.ScreenshotEntity
 import com.wisdomose.journalbuddy.data.db.TradeEntity
 import com.wisdomose.journalbuddy.data.db.UploadState
@@ -28,7 +29,16 @@ interface OutboxStore {
      */
     suspend fun claim(write: OutboxEntity): OutboxEntity?
     suspend fun backToPending(write: OutboxEntity, error: String)
+
+    /**
+     * The server refused [write] for good: it is kept as failed and its item shows as failed. Writes of the
+     * same item queued after it are folded into it (the newest change wins), so they don't go up against
+     * what was refused; retrying or editing the item sends the failed write again.
+     */
     suspend fun markFailed(write: OutboxEntity, error: String)
+
+    /** Failed writes, oldest first. */
+    suspend fun failedWrites(): List<OutboxEntity>
     suspend fun remove(write: OutboxEntity)
 
     /**
@@ -51,6 +61,11 @@ interface OutboxStore {
     suspend fun screenshotGone(id: String)
 
     suspend fun reviewConfirmed(write: OutboxEntity, server: DailyReviewDto)
+
+    /** As [tradeConflict], for a day's review: the server's review wins, the phone's becomes a review note. */
+    suspend fun reviewConflict(write: OutboxEntity, server: DailyReviewDto)
+
+    suspend fun review(date: String): ReviewEntity?
 }
 
 /** How a run of the outbox ended. */
@@ -130,7 +145,8 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
                     }
                     else -> store.tradeGone(write.entityId)
                 }
-                is Outcome.Conflict -> store.tradeConflict(write, outcome.current as? TradeDto)
+                // Without the server's copy in the answer, it is fetched below, as for a refusal.
+                is Outcome.Conflict -> (outcome.current as? TradeDto)?.let { store.tradeConflict(write, it) } ?: refused(write, "version_conflict")
                 is Outcome.Retry -> {
                     putBack(write, outcome)
                     result = Drain.Retry
@@ -139,12 +155,65 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
                 is Outcome.Refused -> when {
                     // Deleting what is already gone, or a trade that isn't the user's: nothing to keep.
                     write.kind == WriteKind.TradeDelete && outcome.status == 404 -> store.tradeGone(write.entityId)
-                    else -> store.markFailed(write, outcome.code ?: "http ${outcome.status}")
+                    // Deleted on the phone meanwhile (a trade made here, deleted while its create was on its way).
+                    store.trade(write.entityId) == null -> store.tradeGone(write.entityId)
+                    else -> refused(write, outcome.code ?: "http ${outcome.status}")
                 }
                 Outcome.SignedOut -> {
                     store.backToPending(write, "signed out")
                     return Drain.SignedOut
                 }
+            }
+        }
+        return worst(result, resolveFailed(WriteKind.TradePut, WriteKind.TradeDelete))
+    }
+
+    private suspend fun refused(write: OutboxEntity, error: String) {
+        store.markFailed(write, error)
+        held += itemOf(write)
+    }
+
+    private fun worst(a: Drain, b: Drain): Drain = when {
+        a == Drain.SignedOut || b == Drain.SignedOut -> Drain.SignedOut
+        a == Drain.Retry || b == Drain.Retry -> Drain.Retry
+        else -> Drain.Done
+    }
+
+    /**
+     * Failed writes of items the server has (PLAN.md §9, issue #6): the server's copy is fetched and wins,
+     * and the phone's change is kept as a note. A sync page skipped the item while the write was waiting,
+     * so this is also how the phone gets the server's newer version. A failed write of an item made on
+     * the phone stays: the item shows as failed, with Retry and Discard.
+     */
+    private suspend fun resolveFailed(vararg kinds: WriteKind): Drain {
+        var result = Drain.Done
+        for (write in store.failedWrites().filter { it.kind in kinds }) {
+            val outcome: Outcome<Any> = when (write.kind) {
+                WriteKind.TradePut, WriteKind.TradeDelete -> {
+                    val trade = store.trade(write.entityId)
+                    if (trade == null) { store.tradeGone(write.entityId); continue }
+                    if (trade.localOnly) continue
+                    gateway.getTrade(write.entityId)
+                }
+                WriteKind.ReviewPut -> {
+                    val review = store.review(write.entityId)
+                    if (review == null || review.localOnly) continue
+                    gateway.getReview(write.entityId)
+                }
+                WriteKind.ScreenshotRemove -> continue
+            }
+            when (outcome) {
+                is Outcome.Ok -> when (val value = outcome.value) {
+                    is TradeDto -> store.tradeConflict(write, value)
+                    is DailyReviewDto -> store.reviewConflict(write, value)
+                }
+                is Outcome.Refused -> if (outcome.status == 404 && write.kind != WriteKind.ReviewPut) store.tradeGone(write.entityId)
+                is Outcome.Retry -> {
+                    result = Drain.Retry
+                    if (outcome.stopsRun) { halt = outcome; return Drain.Retry }
+                }
+                Outcome.SignedOut -> return Drain.SignedOut
+                is Outcome.Conflict -> Unit
             }
         }
         return result
@@ -249,21 +318,22 @@ class Outbox(private val gateway: Gateway, private val store: OutboxStore, priva
             val body = JbJson.decodeFromString(PutDailyReviewDto.serializer(), write.payload)
             when (val outcome = gateway.putReview(write.entityId, body, write.baseVersion)) {
                 is Outcome.Ok -> store.reviewConfirmed(write, outcome.value)
-                // A review for the day was written elsewhere meanwhile: the server's copy wins.
-                is Outcome.Conflict -> (outcome.current as? DailyReviewDto)?.let { store.reviewConfirmed(write, it) } ?: store.remove(write)
+                // A review for the day was written elsewhere meanwhile: the server's copy wins, the phone's is
+                // kept as a note. Without the server's copy in the answer, it is fetched below.
+                is Outcome.Conflict -> (outcome.current as? DailyReviewDto)?.let { store.reviewConflict(write, it) } ?: refused(write, "version_conflict")
                 is Outcome.Retry -> {
                     putBack(write, outcome)
                     result = Drain.Retry
                     if (outcome.stopsRun) return halted(outcome)
                 }
-                is Outcome.Refused -> store.markFailed(write, outcome.code ?: "http ${outcome.status}")
+                is Outcome.Refused -> refused(write, outcome.code ?: "http ${outcome.status}")
                 Outcome.SignedOut -> {
                     store.backToPending(write, "signed out")
                     return Drain.SignedOut
                 }
             }
         }
-        return result
+        return worst(result, resolveFailed(WriteKind.ReviewPut))
     }
 
     /**

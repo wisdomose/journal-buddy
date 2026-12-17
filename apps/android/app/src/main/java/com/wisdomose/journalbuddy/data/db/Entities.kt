@@ -193,3 +193,15 @@ data class ConflictNoteEntity(
     val createdAtMillis: Long,
     val local: String,
 )
+
+/**
+ * The same for a day's review (§9): the server's review won a 409 or refused the phone's, and the
+ * phone's version is kept here. [local] is the PUT /reviews/{date} body.
+ */
+@Entity(tableName = "review_notes", indices = [Index("date")])
+data class ReviewNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: String,
+    val createdAtMillis: Long,
+    val local: String,
+)

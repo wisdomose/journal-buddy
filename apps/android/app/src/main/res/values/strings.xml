@@ -135,6 +135,8 @@
     <string name="offline_read_only">Changes here need a connection.</string>
     <string name="not_synced">Not synced</string>
     <string name="not_synced_failed">Couldn\'t sync</string>
+    <string name="retry">Retry</string>
+    <string name="discard">Discard</string>
     <string name="x_of_y">%1$d of %2$d</string>
     <string name="weekday_initials">M,T,W,T,F,S,S</string>
     <string name="previous_month">Previous month</string>

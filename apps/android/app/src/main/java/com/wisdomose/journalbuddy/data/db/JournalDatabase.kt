@@ -1,6 +1,7 @@
 package com.wisdomose.journalbuddy.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -147,8 +148,11 @@ interface JournalDao {
 
     // ---- Outbox ----
     @Query("SELECT * FROM outbox WHERE state != 'Failed' ORDER BY seq") suspend fun outboxNow(): List<OutboxEntity>
-    @Query("SELECT * FROM outbox WHERE entityId = :entityId AND kind = :kind AND state = 'Pending' ORDER BY seq DESC LIMIT 1")
+    /** The write a new change merges into: one not yet sent, or one the server refused (the change is its retry). */
+    @Query("SELECT * FROM outbox WHERE entityId = :entityId AND kind = :kind AND state IN ('Pending', 'Failed') ORDER BY seq DESC LIMIT 1")
     suspend fun unsentWrite(entityId: String, kind: WriteKind): OutboxEntity?
+    @Query("SELECT * FROM outbox WHERE state = 'Failed' ORDER BY seq") suspend fun failedWrites(): List<OutboxEntity>
+    @Query("UPDATE outbox SET state = 'Pending', lastError = NULL WHERE entityId = :entityId AND state = 'Failed'") suspend fun retryWritesFor(entityId: String): Int
     @Query("SELECT * FROM outbox WHERE entityId = :entityId ORDER BY seq") suspend fun writesFor(entityId: String): List<OutboxEntity>
     @Upsert suspend fun upsertWrite(row: OutboxEntity): Long
     /** A send starts: the one place an attempt is counted. Only a pending write, or one a killed run left sent. */
@@ -167,6 +171,11 @@ interface JournalDao {
     fun conflictNotes(tradeId: String): Flow<List<ConflictNoteEntity>>
     @Upsert suspend fun upsertConflictNote(row: ConflictNoteEntity)
     @Query("DELETE FROM conflict_notes WHERE id = :id") suspend fun deleteConflictNote(id: Long)
+
+    // ---- Review notes ----
+    @Query("SELECT * FROM review_notes WHERE date = :date ORDER BY id DESC")
+    fun reviewNotes(date: String): Flow<List<ReviewNoteEntity>>
+    @Upsert suspend fun upsertReviewNote(row: ReviewNoteEntity)
 }
 
 @Database(
@@ -174,9 +183,12 @@ interface JournalDao {
         TradeEntity::class, ScreenshotEntity::class, AccountEntity::class, TransactionEntity::class,
         InstrumentEntity::class, FxRateEntity::class, SetupEntity::class, TagEntity::class, FolderEntity::class,
         SettingsEntity::class, ReviewEntity::class, MetaEntity::class, OutboxEntity::class, ConflictNoteEntity::class,
+        ReviewNoteEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // 2: review_notes (a review's phone version kept after a 409 or a refusal). Only a new table.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class JournalDatabase : RoomDatabase() {
