@@ -367,7 +367,7 @@
     <string name="delete_trade_title">Delete this trade?</string>
     <string name="delete_trade_body">Its screenshots go with it.</string>
     <string name="conflict_title">Your change wasn\'t saved</string>
-    <string name="conflict_body">The trade changed somewhere else first. This is the server\'s copy; yours had:</string>
+    <string name="conflict_body">Yours had:</string>
     <string name="conflict_entry">Entry %1$s</string>
     <string name="conflict_stop">Stop %1$s</string>
     <string name="conflict_target">Target %1$s</string>
@@ -387,8 +387,6 @@
     <string name="account_currency">Currency</string>
     <string name="account_create">Create account</string>
     <string name="starting_balance">Starting balance</string>
-    <string name="starting_balance_note">What the account held before your first logged trade. Later deposits and withdrawals go in the list, not here.</string>
-    <string name="starting_balance_effect">Equity moves by the same amount. Trades already logged keep their numbers.</string>
     <string name="equity">Equity</string>
     <string name="closed_net">Closed trades, net</string>
     <string name="deposits">Deposits</string>
@@ -396,7 +394,6 @@
     <string name="equity_formula">Equity = starting balance + closed trades + deposits − withdrawals.</string>
     <string name="deposits_withdrawals">Deposits &amp; withdrawals</string>
     <string name="no_transactions">None yet.</string>
-    <string name="transactions_note">Deposits and withdrawals change equity, so risk % sizing follows them. They never count as trading results.</string>
     <string name="deposit">Deposit</string>
     <string name="withdrawal">Withdrawal</string>
     <string name="add_to_account">Add to %1$s</string>
@@ -426,9 +423,9 @@
     <string name="sign_out">Sign out</string>
     <string name="zone_search">Search cities</string>
     <string name="zone_note">Sessions and trading days follow this zone.</string>
-    <string name="sessions_sub">Today, in %1$s time. Used to tag every trade.</string>
+    <string name="sessions_sub">Today · %1$s</string>
     <string name="session_overlap_sub">London and New York both open</string>
-    <string name="sessions_note">Hours are fixed. Each session keeps its own city\'s clock, so these move when London or New York change their clocks.</string>
+    <string name="sessions_note">Follows each city\'s clock changes.</string>
     <string name="unit_r">R-multiple</string>
     <string name="unit_r_sub">Best for comparing setups</string>
     <string name="unit_money">Money</string>
@@ -444,6 +441,7 @@
     <string name="verified">Verified</string>
     <string name="passkeys_count">Passkeys · %1$d</string>
     <string name="passkey_unnamed">Passkey</string>
+    <string name="passkey_device_fallback">Android phone</string>
     <string name="passkey_added_on">Added %1$s</string>
     <plurals name="not_synced_yet">
         <item quantity="one">%d trade not synced yet</item>
@@ -452,14 +450,14 @@
     <string name="delete_account">Delete account</string>
     <string name="delete_account_sub">Removes your journal, trades and screenshots for good</string>
     <string name="delete_account_title">Delete your account?</string>
-    <string name="delete_account_body">All your trades, screenshots, setups and reviews are removed for good.</string>
+    <string name="delete_account_body">This can\'t be undone.</string>
     <string name="delete_type">Type %1$s to confirm</string>
     <string name="delete_word">DELETE</string>
     <plurals name="unsynced_title">
         <item quantity="one">%d trade hasn\'t synced</item>
         <item quantity="other">%d trades haven\'t synced</item>
     </plurals>
-    <string name="unsynced_body">They only exist on this phone. If you sign out now, they\'ll be deleted. Connect to the internet and wait for them to upload first.</string>
+    <string name="unsynced_body">Signing out deletes them.</string>
     <string name="keep_signed_in">Keep me signed in</string>
     <string name="sign_out_delete">Sign out and delete them</string>
     <string name="field_current_password">Current password</string>

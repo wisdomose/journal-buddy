@@ -13,6 +13,7 @@ import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.wisdomose.journalbuddy.R
 import com.wisdomose.journalbuddy.data.auth.AuthError
 import com.wisdomose.journalbuddy.data.auth.AuthRepository
 import com.wisdomose.journalbuddy.data.auth.AuthResult
@@ -43,7 +44,7 @@ class PasskeyManager(private val auth: AuthRepository) {
             return PasskeyOutcome.Failed
         }
         val json = (response as? CreatePublicKeyCredentialResponse)?.registrationResponseJson ?: return PasskeyOutcome.Failed
-        return when (val r = auth.passkeyVerifyRegistration(json, deviceName())) {
+        return when (val r = auth.passkeyVerifyRegistration(json, deviceName(activity))) {
             is AuthResult.Failed -> r.error.toOutcome()
             is AuthResult.Ok -> PasskeyOutcome.Done
         }
@@ -76,5 +77,6 @@ class PasskeyManager(private val auth: AuthRepository) {
     private fun AuthError.toOutcome() = if (this == AuthError.Offline) PasskeyOutcome.Offline else PasskeyOutcome.Failed
 
     /** Shown in Account & security's passkey list ("Pixel 8"). */
-    private fun deviceName(): String = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android phone"
+    private fun deviceName(activity: Activity): String =
+        Build.MODEL?.takeIf { it.isNotBlank() } ?: activity.getString(R.string.passkey_device_fallback)
 }

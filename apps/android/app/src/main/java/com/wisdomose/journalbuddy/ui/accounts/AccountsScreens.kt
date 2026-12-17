@@ -244,7 +244,6 @@ fun AccountDetailScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        item { Text(stringResource(R.string.transactions_note), style = text(12, color = JbColors.dim), modifier = Modifier.padding(horizontal = 4.dp)) }
     }
     if (a == null) return
     if (editStart) StartingBalanceSheet(vm, a, onDismiss = { editStart = false })
@@ -267,10 +266,8 @@ private fun BreakdownLine(label: String, value: String, color: androidx.compose.
 private fun StartingBalanceSheet(vm: AccountDetailViewModel, a: AccountDto, onDismiss: () -> Unit) {
     var amount by remember { mutableStateOf(BigDecimal(a.startingBalance).setScale(2).toPlainString()) }
     JbSheet(stringResource(R.string.starting_balance), onDismiss) {
-        Text(stringResource(R.string.starting_balance_note), style = text(13, color = JbColors.sub))
         vm.problem?.let { Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(it)) }
         AmountInput(amount, { amount = it }, a.accountCurrency, stringResource(R.string.amount))
-        Text(stringResource(R.string.starting_balance_effect), style = text(13, color = JbColors.sub))
         PrimaryButton(stringResource(R.string.save), onClick = { vm.setStart(a, amount.decimal()!!.toPlainString(), onDismiss) }, enabled = amount.decimal()?.let { it.signum() >= 0 } == true, busy = vm.busy)
     }
 }

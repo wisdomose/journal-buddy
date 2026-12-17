@@ -51,8 +51,8 @@ fun CloseTradeSheet(t: TradeDto, zone: ZoneId, onClose: (price: String, at: Stri
     JbSheet(stringResource(R.string.close_trade), onDismiss) {
         InputField(price, { price = it }, label = stringResource(R.string.close_exit_price), number = true, big = true, tag = "close-price")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InputField(date, { date = it }, Modifier.weight(1f), label = stringResource(R.string.close_date), placeholder = "2026-12-15", error = at == null, size = 15)
-            InputField(time, { time = it }, Modifier.width(110.dp), label = stringResource(R.string.log_at), placeholder = "10:30", error = at == null, size = 15)
+            InputField(date, { date = it }, Modifier.weight(1f), label = stringResource(R.string.close_date), placeholder = now.toLocalDate().toString(), error = at == null, size = 15)
+            InputField(time, { time = it }, Modifier.width(110.dp), label = stringResource(R.string.log_at), placeholder = now.toLocalTime().truncatedTo(ChronoUnit.MINUTES).toString(), error = at == null, size = 15)
         }
         GreyBox {
             Text(stringResource(R.string.close_closes, Format.lots(left)), style = text(14, FontWeight.Medium))

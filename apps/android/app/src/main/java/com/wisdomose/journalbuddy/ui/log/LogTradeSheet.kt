@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +79,8 @@ import com.wisdomose.journalbuddy.ui.main.sessionLabel
 import com.wisdomose.journalbuddy.ui.theme.JbColors
 import java.time.Instant
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 private enum class Section { Rules, Shots, Mood, Fees }
 
@@ -444,7 +447,7 @@ private fun FeesTime(vm: LogTradeViewModel) {
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PickerField(vm.openedDate?.let(Format::date) ?: "", { picking = true }, Modifier.weight(1f), label = stringResource(R.string.log_opened_on), icon = JbIcons.calendar)
-            InputField(vm.openedTime, { vm.openedTime = it }, Modifier.width(110.dp), label = stringResource(R.string.log_at), placeholder = "08:14", error = vm.openedAt() == null, size = 15)
+            InputField(vm.openedTime, { vm.openedTime = it }, Modifier.width(110.dp), label = stringResource(R.string.log_at), placeholder = remember(vm.zone) { ZonedDateTime.now(vm.zone).toLocalTime().truncatedTo(ChronoUnit.MINUTES).toString() }, error = vm.openedAt() == null, size = 15)
         }
         val session = vm.openedAt()?.let { Sessions.sessionAt(it) }?.let { s -> com.wisdomose.journalbuddy.api.models.TradeDto.Session.entries.firstOrNull { it.value == s.wire } }
         Text(stringResource(R.string.log_session_auto, sessionLabel(session) ?: stringResource(R.string.session_none)), style = text(13, color = JbColors.sub))
