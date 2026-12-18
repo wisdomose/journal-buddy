@@ -49,12 +49,12 @@ afterAll(async () => {
 });
 
 describe("instruments seed and GET /api/v1/instruments", () => {
-  it("lists the 19 global instruments with conventional specs, each marked for a broker check", async () => {
+  it("lists the 20 global instruments with conventional specs, each marked for a broker check", async () => {
     const { res, body } = await getJson(h, "/api/v1/instruments", { authorization: `Bearer ${token}` });
     expect(res.status).toBe(200);
     const list = body as Record<string, unknown>[];
     expect(list.map((i) => i.symbol)).toEqual([
-      "AUDUSD", "BTCUSDT", "ETHUSDT", "EURGBP", "EURJPY", "EURUSD", "GBPJPY", "GBPUSD", "GER40", "NAS100",
+      "AUDUSD", "BTCUSDT", "ETHUSDT", "EURGBP", "EURJPY", "EURUSD", "GBPCAD", "GBPJPY", "GBPUSD", "GER40", "NAS100",
       "NZDUSD", "SOLUSDT", "SPX500", "US30", "USDCAD", "USDCHF", "USDJPY", "XAGUSD", "XAUUSD",
     ]);
     expect(list.every((i) => i.needsBrokerCheck === true && i.scope === "global")).toBe(true);
@@ -73,7 +73,7 @@ describe("instruments seed and GET /api/v1/instruments", () => {
     });
     const mine = await getJson(h, "/api/v1/instruments", { authorization: `Bearer ${token}` });
     const theirs = await getJson(h, "/api/v1/instruments", { authorization: `Bearer ${otherToken}` });
-    expect(mine.body).toHaveLength(19);
+    expect(mine.body).toHaveLength(20);
     expect(mine.body.find((i: any) => i.symbol === "EURUSD")).toMatchObject({ scope: "user", sizeStep: "0.001", needsBrokerCheck: false });
     expect(theirs.body.find((i: any) => i.symbol === "EURUSD")).toMatchObject({ scope: "global", id: EURUSD, sizeStep: "0.01" });
   });
@@ -191,6 +191,6 @@ describe("journal schema", () => {
       union all select 'instruments', count(*)::int from journal.instruments where user_id = ${userId}`);
     expect(left.rows.every((r) => r.n === 0)).toBe(true);
     // The global rows stay.
-    expect((await db.select({ id: instruments.id }).from(instruments).where(sql`${instruments.userId} is null`)).length).toBe(19);
+    expect((await db.select({ id: instruments.id }).from(instruments).where(sql`${instruments.userId} is null`)).length).toBe(20);
   });
 });

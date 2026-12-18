@@ -43,6 +43,13 @@
       "when": 1797370625769,
       "tag": "0005_m2b_reports_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797580997431,
+      "tag": "0006_add_gbpcad",
+      "breakpoints": true
     }
   ]
 }
