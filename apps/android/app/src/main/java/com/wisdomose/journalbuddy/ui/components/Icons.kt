@@ -79,6 +79,12 @@ object JbIcons {
     val minus = Lucide.drawable.lucide_ic_minus
     val arrowUp = Lucide.drawable.lucide_ic_arrow_up
     val arrowDown = Lucide.drawable.lucide_ic_arrow_down
+    val columns3 = Lucide.drawable.lucide_ic_columns_3
+    val bookmark = Lucide.drawable.lucide_ic_bookmark
+    val trendingUp = Lucide.drawable.lucide_ic_trending_up
+    val shield = Lucide.drawable.lucide_ic_shield
+    val hourglass = Lucide.drawable.lucide_ic_hourglass
+    val target = Lucide.drawable.lucide_ic_target
 }
 
 @Composable

@@ -4,6 +4,7 @@ import com.wisdomose.journalbuddy.api.apis.AccountsApi
 import com.wisdomose.journalbuddy.api.apis.AnalyticsApi
 import com.wisdomose.journalbuddy.api.apis.AuthApi
 import com.wisdomose.journalbuddy.api.apis.CalendarApi
+import com.wisdomose.journalbuddy.api.apis.CompareApi
 import com.wisdomose.journalbuddy.api.apis.DashboardApi
 import com.wisdomose.journalbuddy.api.apis.FxRatesApi
 import com.wisdomose.journalbuddy.api.apis.MeApi
@@ -165,6 +166,7 @@ class Http(baseUrl: String, session: SessionGate, logCalls: Boolean = BuildConfi
     val calendar: CalendarApi = retrofit.create(CalendarApi::class.java)
     val analytics: AnalyticsApi = retrofit.create(AnalyticsApi::class.java)
     val playbook: PlaybookApi = retrofit.create(PlaybookApi::class.java)
+    val compare: CompareApi = retrofit.create(CompareApi::class.java)
     val playbookPatches: PlaybookPatches = retrofit.create(PlaybookPatches::class.java)
 
     /**

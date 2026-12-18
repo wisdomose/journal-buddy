@@ -2,6 +2,10 @@ package com.wisdomose.journalbuddy.data.journal
 
 import com.wisdomose.journalbuddy.api.models.BreakdownDto
 import com.wisdomose.journalbuddy.api.models.CalendarDto
+import com.wisdomose.journalbuddy.api.models.CompareDto
+import com.wisdomose.journalbuddy.api.models.ComparisonDto
+import com.wisdomose.journalbuddy.api.models.ComparisonItemInput
+import com.wisdomose.journalbuddy.api.models.CreateComparisonDto
 import com.wisdomose.journalbuddy.api.models.CreateAccountDto
 import com.wisdomose.journalbuddy.api.models.CreateTransactionDto
 import com.wisdomose.journalbuddy.api.models.DailyReviewDto
@@ -27,6 +31,7 @@ import com.wisdomose.journalbuddy.data.db.SettingsEntity
 import com.wisdomose.journalbuddy.data.db.TransactionEntity
 import com.wisdomose.journalbuddy.data.sync.Syncer
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import retrofit2.Response
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -44,6 +49,9 @@ sealed interface ActionResult<out T> {
  * goes into Room at once, then a sync brings everything it moved (an account's equity, trades re-judged).
  */
 class OnlineActions(private val http: Http, private val dao: JournalDao, private val syncer: Syncer) {
+    private companion object {
+        const val SAVED = "saved"
+    }
 
     suspend fun createAccount(name: String, currency: String, startingBalance: String): ActionResult<String> =
         call { http.accounts.accountsCreate(CreateAccountDto(name = name.trim(), accountCurrency = currency, startingBalance = startingBalance)) }
@@ -132,11 +140,36 @@ class OnlineActions(private val http: Http, private val dao: JournalDao, private
     suspend fun cachedAnalyticsDistribution(rangeKey: String): DistributionDto? = cachedValue("distribution.$rangeKey", DistributionDto.serializer())
     suspend fun cachedAnalyticsMistakes(rangeKey: String): MistakesDto? = cachedValue("mistakes.$rangeKey", MistakesDto.serializer())
 
-    private suspend fun <T> cached(key: String, serializer: KSerializer<T>, block: suspend () -> Response<T>): ActionResult<T> =
-        call(block).also { if (it is ActionResult.Ok) dao.putMeta(MetaEntity("${Meta.ANALYTICS}.$key", JbJson.encodeToString(serializer, it.value))) }
+    /**
+     * `GET /compare` for [items] (`setup:<id>` or `variant:<id>`, in the order asked for) over the trading days
+     * [from] to [to]. Kept under the items and [rangeKey], like Analytics, so the last answer shows offline.
+     */
+    suspend fun compare(items: List<String>, rangeKey: String, from: String?, to: String?): ActionResult<CompareDto> =
+        cached(compareKey(items, rangeKey), CompareDto.serializer(), Meta.COMPARE) { http.compare.compareCompare(items.joinToString(","), from, to) }
 
-    private suspend fun <T> cachedValue(key: String, serializer: KSerializer<T>): T? =
-        dao.meta("${Meta.ANALYTICS}.$key")?.let { runCatching { JbJson.decodeFromString(serializer, it) }.getOrNull() }
+    suspend fun cachedCompare(items: List<String>, rangeKey: String): CompareDto? = cachedValue(compareKey(items, rangeKey), CompareDto.serializer(), Meta.COMPARE)
+
+    private fun compareKey(items: List<String>, rangeKey: String) = "${items.joinToString(",")}.$rangeKey"
+
+    /** Saved Compare views, newest first; the last list is kept for offline. */
+    suspend fun comparisons(): ActionResult<List<ComparisonDto>> {
+        val r = call { http.compare.compareList(limit = 100) }.then { it.items }
+        if (r is ActionResult.Ok) dao.putMeta(MetaEntity("${Meta.COMPARE}.$SAVED", JbJson.encodeToString(ListSerializer(ComparisonDto.serializer()), r.value)))
+        return r
+    }
+
+    suspend fun cachedComparisons(): List<ComparisonDto>? = cachedValue(SAVED, ListSerializer(ComparisonDto.serializer()), Meta.COMPARE)
+
+    suspend fun saveComparison(name: String, items: List<ComparisonItemInput>, from: String?, to: String?): ActionResult<ComparisonDto> =
+        call { http.compare.compareCreate(CreateComparisonDto(name = name.trim(), items = items, from = from, to = to)) }
+
+    suspend fun deleteComparison(id: String): ActionResult<Unit> = call { http.compare.compareDelete(id) }.then { }
+
+    private suspend fun <T> cached(key: String, serializer: KSerializer<T>, prefix: String = Meta.ANALYTICS, block: suspend () -> Response<T>): ActionResult<T> =
+        call(block).also { if (it is ActionResult.Ok) dao.putMeta(MetaEntity("$prefix.$key", JbJson.encodeToString(serializer, it.value))) }
+
+    private suspend fun <T> cachedValue(key: String, serializer: KSerializer<T>, prefix: String = Meta.ANALYTICS): T? =
+        dao.meta("$prefix.$key")?.let { runCatching { JbJson.decodeFromString(serializer, it) }.getOrNull() }
 
     /** GET /reviews/{date}: the day's review as the server has it (empty fields when there is none). */
     suspend fun review(date: String): ActionResult<DailyReviewDto> = call { http.reviews.reviewsGet(date) }

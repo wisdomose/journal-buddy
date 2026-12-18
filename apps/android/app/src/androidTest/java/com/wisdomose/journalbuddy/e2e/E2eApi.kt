@@ -97,6 +97,10 @@ object E2eApi {
             },
         ).obj
 
+        /** A testing variant of [setupId], started from its main one; answers its id. */
+        fun variant(setupId: String, name: String): String =
+            post("/setups/$setupId/variants", buildJsonObject { put("name", name) }).obj["id"]!!.jsonPrimitive.content
+
         fun instrument(symbol: String): String =
             get("/instruments").array.first { it.jsonObject["symbol"]!!.jsonPrimitive.content == symbol }.jsonObject["id"]!!.jsonPrimitive.content
 
@@ -121,10 +125,21 @@ object E2eApi {
          * A closed EURUSD long like [openTrade] (16 pips of risk), fully exited at [exitPrice] [closedAgo] ago.
          * 1.08770 is +2R, 1.08290 −1R.
          */
-        fun closedTrade(accountId: String, exitPrice: String, openedAgo: java.time.Duration = java.time.Duration.ofMinutes(30), closedAgo: java.time.Duration = java.time.Duration.ofMinutes(10)): String {
+        fun closedTrade(
+            accountId: String,
+            exitPrice: String,
+            openedAgo: java.time.Duration = java.time.Duration.ofMinutes(30),
+            closedAgo: java.time.Duration = java.time.Duration.ofMinutes(10),
+            setupId: String? = null,
+            variantId: String? = null,
+        ): String {
             val id = UuidV7.new()
             val open = tradeBody(accountId, instrument("EURUSD"), openedAgo = openedAgo)
-            put("/trades/$id", JsonObject(open + ("exits" to buildJsonArray {
+            val playbook = buildJsonObject {
+                if (setupId != null) put("setupId", setupId)
+                if (variantId != null) put("variantId", variantId)
+            }
+            put("/trades/$id", JsonObject(open + playbook + ("exits" to buildJsonArray {
                 add(buildJsonObject {
                     put("id", UuidV7.new()); put("price", exitPrice); put("size", "1.20")
                     put("at", Instant.now().minus(closedAgo).truncatedTo(ChronoUnit.SECONDS).toString())

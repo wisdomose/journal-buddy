@@ -35,6 +35,8 @@ import com.wisdomose.journalbuddy.api.models.RuleDto
 import com.wisdomose.journalbuddy.api.models.SetupDto
 import com.wisdomose.journalbuddy.api.models.VariantDto
 import com.wisdomose.journalbuddy.ui.Format
+import com.wisdomose.journalbuddy.ui.compare.ComparePick
+import com.wisdomose.journalbuddy.ui.compare.picksForSetup
 import com.wisdomose.journalbuddy.ui.components.AppScreen
 import com.wisdomose.journalbuddy.ui.components.BackHeader
 import com.wisdomose.journalbuddy.ui.components.Banner
@@ -64,7 +66,7 @@ import com.wisdomose.journalbuddy.ui.theme.JbColors
 
 /** `Mobile — Playbook`: the setups with their results and testing variants; archived ones below. */
 @Composable
-fun PlaybookScreen(onBack: () -> Unit, onSetup: (String) -> Unit) {
+fun PlaybookScreen(onBack: () -> Unit, onSetup: (String) -> Unit, onCompare: () -> Unit) {
     val vm = containerViewModel { PlaybookViewModel(it) }
     val setups by vm.setups.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
@@ -96,6 +98,7 @@ fun PlaybookScreen(onBack: () -> Unit, onSetup: (String) -> Unit) {
                     )
                 }
                 active.forEach { s -> item(key = s.id) { SetupCard(s) { onSetup(s.id) } } }
+                if (active.isNotEmpty()) item { CompareButton(onCompare) }
                 if (archived.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.playbook_archived)) }
                     archived.forEach { s -> item(key = s.id) { SetupCard(s) { onSetup(s.id) } } }
@@ -104,6 +107,21 @@ fun PlaybookScreen(onBack: () -> Unit, onSetup: (String) -> Unit) {
         }
     }
     if (creating) NewSetupSheet(vm, onDone = { creating = false; onSetup(it) }, onDismiss = { creating = false })
+}
+
+/** `Compare button`: full width, radius 12, columns icon 16, "Compare setups" 14/500. */
+@Composable
+private fun CompareButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().background(JbColors.app, shape).border(1.dp, JbColors.border, shape).clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp).testTag("playbook-compare"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LucideIcon(JbIcons.columns3, JbColors.text, 16.dp)
+        Text(stringResource(R.string.compare_setups), style = text(14, FontWeight.Medium))
+    }
 }
 
 /** `Setup London breakout`: icon 38, name 15/500, "+0.8R avg · 24 trades", "3 variants · B testing 6/20". */
@@ -164,11 +182,10 @@ private sealed interface SetupSheet {
 
 /**
  * `Mobile — Setup: London breakout`: results, variants (each with its results, the per-variant table), risk
- * limits with the variants' own values under them, and the Base rules. Compare isn't built yet, so its button
- * is left out.
+ * limits with the variants' own values under them, and the Base rules. Compare opens with the setup's variants.
  */
 @Composable
-fun SetupScreen(id: String, onBack: () -> Unit, onVariant: (String) -> Unit) {
+fun SetupScreen(id: String, onBack: () -> Unit, onVariant: (String) -> Unit, onCompare: (String) -> Unit) {
     val vm = containerViewModel(key = "setup-$id") { SetupViewModel(it, id) }
     val found by vm.setup.collectAsStateWithLifecycle()
     val currency by vm.currency.collectAsStateWithLifecycle()
@@ -201,7 +218,7 @@ fun SetupScreen(id: String, onBack: () -> Unit, onVariant: (String) -> Unit) {
             }
         }
         item { StatStrip(playbookStats(s.stats)) }
-        item { VariantsPanel(s, online, onVariant = onVariant, onNew = { open(SetupSheet.NewVariant) }) }
+        item { VariantsPanel(s, online, onVariant = onVariant, onNew = { open(SetupSheet.NewVariant) }, onCompare = { onCompare(ComparePick.encode(picksForSetup(s))) }) }
         item { LimitsPanel(s, currency, online) { field, variantId -> open(SetupSheet.Limit(field, variantId)) } }
         item { BaseRulesPanel(s, skip = false, online) { open(SetupSheet.Rule(it, false)) } }
         item { BaseRulesPanel(s, skip = true, online) { open(SetupSheet.Rule(it, true)) } }
@@ -220,7 +237,7 @@ fun SetupScreen(id: String, onBack: () -> Unit, onVariant: (String) -> Unit) {
 
 /** `Variants`: each variant's key, name, results and status; "New variant". */
 @Composable
-private fun VariantsPanel(s: SetupDto, online: Boolean, onVariant: (String) -> Unit, onNew: () -> Unit) {
+private fun VariantsPanel(s: SetupDto, online: Boolean, onVariant: (String) -> Unit, onNew: () -> Unit, onCompare: () -> Unit) {
     Panel(spacing = 10.dp) {
         PanelHead(stringResource(R.string.variants_title))
         s.variants.sortedWith(compareBy<VariantDto> { it.status == VariantDto.Status.retired }.thenBy { it.key }).forEach { v ->
@@ -240,7 +257,11 @@ private fun VariantsPanel(s: SetupDto, online: Boolean, onVariant: (String) -> U
                 }
             }
         }
-        PanelButton(JbIcons.gitBranchPlus, stringResource(R.string.variant_new), onNew, enabled = online && !s.archived, tag = "variant-new", modifier = Modifier.padding(top = 4.dp))
+        // `Variant actions`: Compare and New variant side by side.
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PanelButton(JbIcons.columns3, stringResource(R.string.compare_title), onCompare, enabled = true, tag = "setup-compare", modifier = Modifier.weight(1f))
+            PanelButton(JbIcons.gitBranchPlus, stringResource(R.string.variant_new), onNew, enabled = online && !s.archived, tag = "variant-new", modifier = Modifier.weight(1f))
+        }
     }
 }
 

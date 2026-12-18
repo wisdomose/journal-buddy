@@ -66,9 +66,9 @@ class MoreViewModel(c: AppContainer) : JournalViewModel(c) {
     val setups = dao.setups().map { rows -> rows.count { !it.archived } }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 }
 
-/** `Mobile — More`: only what exists in the app so far (analytics, playbook, accounts, settings, saved folders). */
+/** `Mobile — More`: only what exists in the app so far (analytics, playbook, compare, accounts, settings, saved folders). */
 @Composable
-fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String) -> Unit, onAnalytics: () -> Unit, onPlaybook: () -> Unit) {
+fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String) -> Unit, onAnalytics: () -> Unit, onPlaybook: () -> Unit, onCompare: () -> Unit) {
     val vm = containerViewModel { MoreViewModel(it) }
     val folders by vm.folders.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -81,6 +81,7 @@ fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String
                     stringResource(R.string.more_playbook), first = false, icon = JbIcons.bookOpen, titleSize = 15, onClick = onPlaybook,
                     value = setups.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.setups_count, it, it) },
                 )
+                ListRow(stringResource(R.string.more_compare), first = false, icon = JbIcons.columns3, titleSize = 15, onClick = onCompare)
             }
         }
         if (folders.isNotEmpty()) {

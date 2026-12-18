@@ -366,4 +366,36 @@ class JournalE2eTest : E2eTest() {
                 overrides.str("riskMode") == "amount" && overrides.dec("riskValue")?.compareTo(BigDecimal(150)) == 0
         }
     }
+
+    @Test fun compareTwoVariantsOfASetup() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val account = user.account()
+        val setup = user.setup()
+        val setupId = setup.str("id")!!
+        val base = setup["variants"]!!.jsonArray.map { it.jsonObject }.single { it.str("key") == "A" }.str("id")!!
+        val tight = user.variant(setupId, "Tight stop")
+        // Closed within the last half hour: inside "Last 90 days" whatever the time of day.
+        // Base: +2R and −1R (average +0.5R, half won). Tight stop: +2R (average +2.0R, all won).
+        user.closedTrade(account, exitPrice = "1.08770", setupId = setupId, variantId = base)
+        user.closedTrade(account, exitPrice = "1.08290", setupId = setupId, variantId = base)
+        user.closedTrade(account, exitPrice = "1.08770", setupId = setupId, variantId = tight)
+        launchSignedIn(user.token)
+        eventually(what = "both variants on the phone") {
+            runBlocking { container.database.dao().setupNow(setupId) }?.body?.variants?.size == 2
+        }
+
+        openPlaybook()
+        click("setup-London breakout")
+        // Opens with the setup's variants, the main one first.
+        click("setup-compare")
+        waitFor(hasTestTag("compare-chip-0") and hasText("Base"))
+        waitFor(hasTestTag("compare-chip-1") and hasText("Tight stop"))
+        waitTag("finding-higher_avg_r")
+        find("cell-AvgR-1-best")
+        waitFor(hasTestTag("cell-AvgR-1-best") and hasText(Format.r(BigDecimal("2.0"))))
+        waitFor(hasTestTag("cell-AvgR-0") and hasText(Format.r(BigDecimal("0.5"))))
+        waitFor(hasTestTag("cell-Trades-0") and hasText("2"))
+        waitFor(hasTestTag("cell-WinRate-1-best") and hasText("100%"))
+        waitFor(hasTestTag("cell-WinRate-0") and hasText("50%"))
+    }
 }

@@ -59,6 +59,7 @@ import com.wisdomose.journalbuddy.ui.accounts.AccountsScreen
 import com.wisdomose.journalbuddy.ui.analytics.AnalyticsScreen
 import com.wisdomose.journalbuddy.ui.appContainer
 import com.wisdomose.journalbuddy.ui.calendar.CalendarScreen
+import com.wisdomose.journalbuddy.ui.compare.CompareScreen
 import com.wisdomose.journalbuddy.ui.components.JbIcons
 import com.wisdomose.journalbuddy.ui.components.LucideIcon
 import com.wisdomose.journalbuddy.ui.components.text
@@ -101,6 +102,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object PlaybookRoute
 @Serializable data class SetupRoute(val id: String)
 @Serializable data class VariantRoute(val setupId: String, val variantId: String)
+/** Compare: [items] as `ComparePick.encode` writes them; [pick] opens the picker first; [setupId] leads in it. */
+@Serializable data class CompareRoute(val items: String = "", val pick: Boolean = false, val setupId: String = "")
 
 /**
  * What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. [opening] tells two
@@ -261,13 +264,23 @@ private fun ShellNavHost(nav: NavHostController) {
                 onFolder = { nav.navigate(FolderRoute(it)) },
                 onAnalytics = { nav.navigate(AnalyticsRoute) },
                 onPlaybook = { nav.navigate(PlaybookRoute) },
+                onCompare = { nav.navigate(CompareRoute(pick = true)) },
             )
         }
         composable<AnalyticsRoute> { AnalyticsScreen(onBack = back) }
-        composable<PlaybookRoute> { PlaybookScreen(onBack = back, onSetup = { nav.navigate(SetupRoute(it)) }) }
+        composable<PlaybookRoute> {
+            PlaybookScreen(onBack = back, onSetup = { nav.navigate(SetupRoute(it)) }, onCompare = { nav.navigate(CompareRoute(pick = true)) })
+        }
         composable<SetupRoute> {
             val id = it.toRoute<SetupRoute>().id
-            SetupScreen(id, onBack = back, onVariant = { variant -> nav.navigate(VariantRoute(id, variant)) })
+            SetupScreen(
+                id, onBack = back, onVariant = { variant -> nav.navigate(VariantRoute(id, variant)) },
+                onCompare = { items -> nav.navigate(CompareRoute(items, pick = items.isEmpty(), setupId = id)) },
+            )
+        }
+        composable<CompareRoute> {
+            val route = it.toRoute<CompareRoute>()
+            CompareScreen(route.items, route.pick, onBack = back, firstSetup = route.setupId.ifEmpty { null })
         }
         composable<VariantRoute> {
             val route = it.toRoute<VariantRoute>()

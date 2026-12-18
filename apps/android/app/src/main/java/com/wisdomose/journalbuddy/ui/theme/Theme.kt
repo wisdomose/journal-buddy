@@ -41,6 +41,11 @@ object JbColors {
     val warnInk = Color(0xFF8A5300)
     val infoBg = Color(0xFFF4F4F4)
     val okBg = Color(0xFFEEF7F1)
+    /**
+     * Compare's lines, one per item in the order picked: seriesA–C from the design; the design has no fourth,
+     * so D is ours, kept apart from the gain green and loss red.
+     */
+    val series = listOf(Color(0xFF0E0E0E), Color(0xFF2B59C3), Color(0xFFA3A3A3), Color(0xFF8A5CC4))
 }
 
 object JbShapes {

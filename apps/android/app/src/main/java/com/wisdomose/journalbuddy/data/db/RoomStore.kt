@@ -24,6 +24,7 @@ object Meta {
     const val FOLDER = "cache.folder"
     const val CALENDAR = "cache.calendar"
     const val ANALYTICS = "cache.analytics"
+    const val COMPARE = "cache.compare"
     /** The account the screens show; none for all of them. */
     const val SELECTED_ACCOUNT = "ui.account"
 }
