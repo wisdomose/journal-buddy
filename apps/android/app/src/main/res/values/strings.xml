@@ -261,6 +261,38 @@
         <item quantity="one">Last %d day</item>
         <item quantity="other">Last %d days</item>
     </plurals>
+    <string name="folder_create">Create folder</string>
+    <string name="folder_edit">Edit folder</string>
+    <string name="folder_name">Name</string>
+    <string name="folder_name_placeholder">London session</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_delete_title">Delete %1$s?</string>
+    <string name="folder_setups">Setup: %1$s</string>
+    <string name="folder_variants">Variant: %1$s</string>
+    <string name="folder_pairs">Pair: %1$s</string>
+    <string name="folder_tags">Tag: %1$s</string>
+    <string name="folder_accounts">Account: %1$s</string>
+    <string name="folder_rules_followed">Rules followed</string>
+    <string name="filter_open">Open</string>
+    <string name="filter_rules">Rules</string>
+    <string name="filter_any">Any</string>
+    <string name="filter_broken">Broken</string>
+    <string name="filter_followed">Followed</string>
+    <string name="filter_variant">Variant</string>
+    <string name="filter_pair">Pair</string>
+    <string name="filter_tag">Tag</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">Trades, notes, reviews</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_offline">Connect to search</string>
+    <string name="search_none">No results</string>
+    <string name="search_trades_label">Trades · %1$d</string>
+    <string name="search_notes_label">Notes &amp; reviews · %1$d</string>
+    <string name="search_quote">“%1$s”</string>
+    <string name="search_review">Daily review · %1$s</string>
+    <string name="search_mistake_tag">Mistake tag · %1$s</string>
+    <string name="search_mood_tag">Mood tag · %1$s</string>
 
     <!-- Log trade -->
     <string name="log_title">Log a trade</string>

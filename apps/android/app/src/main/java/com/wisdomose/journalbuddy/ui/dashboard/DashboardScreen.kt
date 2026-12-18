@@ -2,6 +2,7 @@ package com.wisdomose.journalbuddy.ui.dashboard
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,7 @@ import com.wisdomose.journalbuddy.ui.components.LucideIcon
 import com.wisdomose.journalbuddy.ui.components.OfflineNote
 import com.wisdomose.journalbuddy.ui.components.Panel
 import com.wisdomose.journalbuddy.ui.components.PrimaryButton
+import com.wisdomose.journalbuddy.ui.components.RoundIconButton
 import com.wisdomose.journalbuddy.ui.components.StatCard
 import com.wisdomose.journalbuddy.ui.components.resultColor
 import com.wisdomose.journalbuddy.ui.components.text
@@ -102,7 +104,7 @@ class DashboardViewModel(c: AppContainer) : JournalViewModel(c) {
 
 /** `Mobile — Dashboard`: the week so far, from GET /dashboard (kept for offline). */
 @Composable
-fun DashboardScreen(onSeeAll: () -> Unit, onAccounts: () -> Unit) {
+fun DashboardScreen(onSeeAll: () -> Unit, onAccounts: () -> Unit, onSearch: () -> Unit) {
     val vm = containerViewModel { DashboardViewModel(it) }
     val shell = LocalShell.current
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -119,6 +121,7 @@ fun DashboardScreen(onSeeAll: () -> Unit, onAccounts: () -> Unit) {
         header = {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 AccountPill(selected?.name ?: stringResource(R.string.all_accounts), onClick = { accountSheet = true })
+                Box(Modifier.testTag("dashboard-search")) { RoundIconButton(JbIcons.search, stringResource(R.string.search), onClick = onSearch) }
             }
         },
     ) {

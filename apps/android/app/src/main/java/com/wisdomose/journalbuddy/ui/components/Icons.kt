@@ -61,6 +61,9 @@ object JbIcons {
     val pencil = Lucide.drawable.lucide_ic_pencil
     val trash2 = Lucide.drawable.lucide_ic_trash_2
     val folder = Lucide.drawable.lucide_ic_folder
+    val folderPlus = Lucide.drawable.lucide_ic_folder_plus
+    val notebookPen = Lucide.drawable.lucide_ic_notebook_pen
+    val tag = Lucide.drawable.lucide_ic_tag
     val globe = Lucide.drawable.lucide_ic_globe
     val clock = Lucide.drawable.lucide_ic_clock
     val ruler = Lucide.drawable.lucide_ic_ruler

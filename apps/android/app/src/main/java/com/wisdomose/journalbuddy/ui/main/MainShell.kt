@@ -72,6 +72,7 @@ import com.wisdomose.journalbuddy.ui.playbook.PlaybookScreen
 import com.wisdomose.journalbuddy.ui.playbook.SetupScreen
 import com.wisdomose.journalbuddy.ui.playbook.VariantScreen
 import com.wisdomose.journalbuddy.ui.review.DailyReviewScreen
+import com.wisdomose.journalbuddy.ui.search.SearchScreen
 import com.wisdomose.journalbuddy.ui.settings.ChangePasswordScreen
 import com.wisdomose.journalbuddy.ui.settings.SecurityScreen
 import com.wisdomose.journalbuddy.ui.settings.SettingsScreen
@@ -99,6 +100,7 @@ import kotlinx.serialization.Serializable
 /** A day's review; [date] is the trading day, YYYY-MM-DD. */
 @Serializable data class ReviewRoute(val date: String)
 @Serializable data object AnalyticsRoute
+@Serializable data object SearchRoute
 @Serializable data object PlaybookRoute
 @Serializable data class SetupRoute(val id: String)
 @Serializable data class VariantRoute(val setupId: String, val variantId: String)
@@ -252,6 +254,7 @@ private fun ShellNavHost(nav: NavHostController) {
             DashboardScreen(
                 onSeeAll = { nav.goTab(TradesRoute) },
                 onAccounts = { nav.navigate(AccountsRoute) },
+                onSearch = { nav.navigate(SearchRoute) },
             )
         }
         composable<TradesRoute> { TradesScreen() }
@@ -265,8 +268,10 @@ private fun ShellNavHost(nav: NavHostController) {
                 onAnalytics = { nav.navigate(AnalyticsRoute) },
                 onPlaybook = { nav.navigate(PlaybookRoute) },
                 onCompare = { nav.navigate(CompareRoute(pick = true)) },
+                onSearch = { nav.navigate(SearchRoute) },
             )
         }
+        composable<SearchRoute> { SearchScreen(onBack = back, onReview = { nav.navigate(ReviewRoute(it)) }) }
         composable<AnalyticsRoute> { AnalyticsScreen(onBack = back) }
         composable<PlaybookRoute> {
             PlaybookScreen(onBack = back, onSetup = { nav.navigate(SetupRoute(it)) }, onCompare = { nav.navigate(CompareRoute(pick = true)) })

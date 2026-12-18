@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +50,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
-private val SESSIONS = listOf(TradeDto.Session.asia, TradeDto.Session.london, TradeDto.Session.overlap, TradeDto.Session.new_york)
+/** The sessions a filter offers, in the frames' order. */
+val FILTER_SESSIONS = listOf(TradeDto.Session.asia, TradeDto.Session.london, TradeDto.Session.overlap, TradeDto.Session.new_york)
 
 /** `Sheet — Filter trades`. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -81,23 +83,12 @@ fun FilterSheet(
             ),
             f.result, { f = f.copy(result = it) },
         )
-        SectionLabel(stringResource(R.string.filter_session))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SESSIONS.forEach { s -> Chip(sessionLabel(s)!!, s in f.sessions, { f = f.copy(sessions = f.sessions.toggle(s)) }) }
-        }
-        if (setups.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.filter_setup))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                setups.filter { !it.archived }.forEach { s -> Chip(s.name, s.id in f.setupIds, { f = f.copy(setupIds = f.setupIds.toggle(s.id)) }) }
-            }
-        }
+        ChipSection(stringResource(R.string.filter_session), FILTER_SESSIONS.map { it to sessionLabel(it)!! }, f.sessions) { f = f.copy(sessions = f.sessions.toggle(it)) }
+        ChipSection(stringResource(R.string.filter_setup), setups.filter { !it.archived }.map { it.id to it.name }, f.setupIds) { f = f.copy(setupIds = f.setupIds.toggle(it)) }
         if (accounts.size > 1) {
-            SectionLabel(stringResource(R.string.filter_account))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                accounts.filter { !it.archived }.forEach { a -> Chip(a.name, a.id in f.accountIds, { f = f.copy(accountIds = f.accountIds.toggle(a.id)) }) }
-            }
+            ChipSection(stringResource(R.string.filter_account), accounts.filter { !it.archived }.map { it.id to it.name }, f.accountIds) { f = f.copy(accountIds = f.accountIds.toggle(it)) }
         }
-        SectionLabel(stringResource(R.string.filter_date))
+        SectionLabel(stringResource(R.string.filter_date), indent = 0.dp)
         Row(
             Modifier.fillMaxWidth().border(1.dp, JbColors.border, JbShapes.button).clickable(role = Role.Button) { dateSheet = true }.padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -115,7 +106,20 @@ fun FilterSheet(
     }
 }
 
-private fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
+fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
+
+/** A filter group: its caps label, then pill chips that wrap; nothing at all without [options]. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> ChipSection(label: String, options: List<Pair<T, String>>, selected: Set<T>, tagPrefix: String? = null, onToggle: (T) -> Unit) {
+    if (options.isEmpty()) return
+    SectionLabel(label, indent = 0.dp)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { (value, name) ->
+            Chip(name, value in selected, { onToggle(value) }, modifier = if (tagPrefix != null) Modifier.testTag("$tagPrefix-$name") else Modifier)
+        }
+    }
+}
 
 @Composable
 private fun rangeLabel(from: LocalDate?, to: LocalDate?): String = when {

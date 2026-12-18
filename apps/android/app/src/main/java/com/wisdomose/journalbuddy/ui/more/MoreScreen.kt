@@ -1,6 +1,15 @@
 package com.wisdomose.journalbuddy.ui.more
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
+import com.wisdomose.journalbuddy.api.models.FolderDto
+import com.wisdomose.journalbuddy.ui.accounts.OnlineFormViewModel
+import com.wisdomose.journalbuddy.ui.components.RoundIconButton
+import com.wisdomose.journalbuddy.ui.playbook.DeleteSheet
+import java.time.LocalDate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +58,6 @@ import com.wisdomose.journalbuddy.ui.components.TabHeader
 import com.wisdomose.journalbuddy.ui.components.resultColor
 import com.wisdomose.journalbuddy.ui.components.text
 import com.wisdomose.journalbuddy.ui.containerViewModel
-import com.wisdomose.journalbuddy.ui.main.JournalViewModel
 import com.wisdomose.journalbuddy.ui.main.LocalShell
 import com.wisdomose.journalbuddy.ui.main.directionLabel
 import com.wisdomose.journalbuddy.ui.main.resultSign
@@ -60,19 +69,32 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class MoreViewModel(c: AppContainer) : JournalViewModel(c) {
+class MoreViewModel(c: AppContainer) : OnlineFormViewModel(c) {
     val folders = dao.folders().map { rows -> rows.map { it.body } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val accounts = dao.accounts().map { it.size }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     val setups = dao.setups().map { rows -> rows.count { !it.archived } }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    val choices = FolderChoices.flow(dao, viewModelScope)
+
+    fun create(name: String, filter: FolderFilter, onDone: (String) -> Unit) = run({ c.folders.create(name, filter.toDto()) }, onDone)
 }
 
-/** `Mobile — More`: only what exists in the app so far (analytics, playbook, compare, accounts, settings, saved folders). */
+/** `Mobile — More`: only what exists in the app so far (analytics, playbook, compare, search, saved folders, accounts, settings). */
 @Composable
-fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String) -> Unit, onAnalytics: () -> Unit, onPlaybook: () -> Unit, onCompare: () -> Unit) {
+fun MoreScreen(
+    onAccounts: () -> Unit,
+    onSettings: () -> Unit,
+    onFolder: (String) -> Unit,
+    onAnalytics: () -> Unit,
+    onPlaybook: () -> Unit,
+    onCompare: () -> Unit,
+    onSearch: () -> Unit,
+) {
     val vm = containerViewModel { MoreViewModel(it) }
     val folders by vm.folders.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val setups by vm.setups.collectAsStateWithLifecycle()
+    val online by vm.online.collectAsStateWithLifecycle()
+    var creating by rememberSaveable { mutableStateOf(false) }
     AppScreen(header = { TabHeader(stringResource(R.string.tab_more)) }) {
         item {
             ListPanel {
@@ -82,15 +104,22 @@ fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String
                     value = setups.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.setups_count, it, it) },
                 )
                 ListRow(stringResource(R.string.more_compare), first = false, icon = JbIcons.columns3, titleSize = 15, onClick = onCompare)
+                ListRow(stringResource(R.string.search), first = false, icon = JbIcons.search, titleSize = 15, onClick = onSearch)
             }
         }
-        if (folders.isNotEmpty()) {
-            item { SectionLabel(stringResource(R.string.more_folders)) }
-            item {
-                ListPanel {
-                    folders.forEachIndexed { i, f ->
+        item { SectionLabel(stringResource(R.string.more_folders)) }
+        item {
+            ListPanel {
+                folders.forEachIndexed { i, f ->
+                    Box(Modifier.testTag("folder-${f.name}")) {
                         ListRow(f.name, first = i == 0, icon = JbIcons.folder, value = f.trades.toString(), titleSize = 15, onClick = { onFolder(f.id) })
                     }
+                }
+                Box(Modifier.testTag("folder-create")) {
+                    ListRow(
+                        stringResource(R.string.folder_create), first = folders.isEmpty(), icon = JbIcons.folderPlus, titleSize = 15, enabled = online,
+                        onClick = { vm.problem = null; creating = true },
+                    )
                 }
             }
         }
@@ -101,10 +130,27 @@ fun MoreScreen(onAccounts: () -> Unit, onSettings: () -> Unit, onFolder: (String
             }
         }
     }
+    if (creating) {
+        val choices by vm.choices.collectAsStateWithLifecycle()
+        FolderSheet(
+            folder = null,
+            choices = choices,
+            today = LocalDate.now(vm.zone),
+            busy = vm.busy,
+            problem = vm.problem,
+            onSave = { name, filter -> vm.create(name, filter) { id -> creating = false; onFolder(id) } },
+            onDismiss = { creating = false },
+        )
+    }
 }
 
-class FolderViewModel(c: AppContainer, private val id: String) : JournalViewModel(c) {
+/** What the folder screen has open: its sheet, or the delete question. */
+private enum class FolderSheetKind { Edit, Delete }
+
+class FolderViewModel(c: AppContainer, private val id: String) : OnlineFormViewModel(c) {
     val folder = dao.folder(id).map { it?.body }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val folderIds = dao.folders().map { rows -> rows.map { it.id } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val choices = FolderChoices.flow(dao, viewModelScope)
     var page by mutableStateOf<TradePageDto?>(null); private set
     var loading by mutableStateOf(true); private set
     var failed by mutableStateOf(false); private set
@@ -126,6 +172,17 @@ class FolderViewModel(c: AppContainer, private val id: String) : JournalViewMode
             loading = false
         }
     }
+
+    /** Saved: the folder's trades are asked for again under the new filter. */
+    fun save(folder: FolderDto, name: String, filter: FolderFilter, onDone: () -> Unit) =
+        run({ c.folders.update(folder, name, filter.toDto()) }) { onDone(); load() }
+
+    fun move(up: Boolean) {
+        val ids = moveFolder(folderIds.value, id, up) ?: return
+        run({ c.folders.reorder(ids) }) { }
+    }
+
+    fun delete(onDone: () -> Unit) = run({ c.folders.delete(id) }) { onDone() }
 }
 
 /** `Mobile — Folder`: a saved filter's trades and their summary, as the server applies the filter. */
@@ -136,9 +193,20 @@ fun FolderScreen(id: String, onBack: () -> Unit) {
     val folder by vm.folder.collectAsStateWithLifecycle()
     val local by vm.trades.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
-    AppScreen(header = { BackHeader(folder?.name ?: "", onBack) }, onRefresh = vm::refresh) {
+    val choices by vm.choices.collectAsStateWithLifecycle()
+    var sheet by remember { mutableStateOf<FolderSheetKind?>(null) }
+    AppScreen(
+        header = {
+            BackHeader(folder?.name ?: "", onBack, action = {
+                Box(Modifier.testTag("folder-edit")) {
+                    RoundIconButton(JbIcons.slidersHorizontal, stringResource(R.string.folder_edit), { vm.problem = null; sheet = FolderSheetKind.Edit }, size = 36.dp, enabled = online && folder != null)
+                }
+            })
+        },
+        onRefresh = vm::refresh,
+    ) {
         if (!online) item { OfflineNote(readOnly = true) }
-        folder?.filter?.let { f -> item { FilterChips(f) } }
+        folder?.filter?.let { f -> item { FilterChips(f, choices) } }
         val page = vm.page
         when {
             page == null && vm.loading -> item { LoadingNote() }
@@ -149,7 +217,7 @@ fun FolderScreen(id: String, onBack: () -> Unit) {
                 item {
                     StatStrip(
                         listOf(
-                            Stat(stringResource(R.string.stat_trades), s.trades.toString()),
+                            Stat(stringResource(R.string.stat_trades), s.trades.toString(), tag = "folder-trades"),
                             Stat(stringResource(R.string.stat_win), s.winRate?.let { Format.pct(Format.dec(it)) } ?: "—"),
                             Stat(stringResource(R.string.stat_avg_r), Format.r(s.avgR), resultColor(Format.dec(s.avgR)?.signum())),
                             Stat(stringResource(R.string.stat_net), Format.r(s.netR), resultColor(Format.dec(s.netR)?.signum())),
@@ -165,7 +233,7 @@ fun FolderScreen(id: String, onBack: () -> Unit) {
                             val trade = byId[t.id]?.body ?: t
                             if (i > 0) Divider()
                             Row(
-                                Modifier.fillMaxWidth().clickable(role = Role.Button) { shell.openTrade(t.id) }.padding(vertical = 11.dp),
+                                Modifier.fillMaxWidth().clickable(role = Role.Button) { shell.openTrade(t.id) }.padding(vertical = 11.dp).testTag("folder-trade-${t.id}"),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -182,24 +250,67 @@ fun FolderScreen(id: String, onBack: () -> Unit) {
             }
         }
     }
+
+    val f = folder
+    val close = { sheet = null }
+    when (sheet) {
+        FolderSheetKind.Edit -> if (f != null) {
+            val ids by vm.folderIds.collectAsStateWithLifecycle()
+            FolderSheet(
+                folder = f,
+                choices = choices,
+                today = LocalDate.now(vm.zone),
+                busy = vm.busy,
+                problem = vm.problem,
+                onSave = { name, filter -> vm.save(f, name, filter, close) },
+                onDismiss = close,
+                onMove = vm::move,
+                canMoveUp = moveFolder(ids, f.id, up = true) != null,
+                canMoveDown = moveFolder(ids, f.id, up = false) != null,
+                onDelete = { vm.problem = null; sheet = FolderSheetKind.Delete },
+            )
+        }
+        FolderSheetKind.Delete -> if (f != null) {
+            DeleteSheet(stringResource(R.string.folder_delete_title, f.name), vm.problem, vm.busy, onDelete = { vm.delete { close(); onBack() } }, onDismiss = close)
+        }
+        null -> {}
+    }
 }
 
-/** The folder's saved filter in words: "Session: London", "Last 90 days". */
+/** The folder's saved filter in words: "Session: London", "All accounts", "Last 90 days". */
 @Composable
-private fun FilterChips(f: TradeFilterDto) {
+private fun FilterChips(f: TradeFilterDto, choices: FolderChoices) {
+    fun names(ids: List<String>?, lookup: Map<String, String>) = ids.orEmpty().map { lookup[it] ?: "—" }.joinToString(", ")
+    val setupNames = choices.setups.associate { it.id to it.name }
+    val variantNames = choices.setups.flatMap { s -> s.variants.map { it.id to "${s.name} ${it.key}" } }.toMap()
+    val pairNames = choices.pairs.toMap()
     val chips = buildList {
         f.sessions?.takeIf { it.isNotEmpty() }?.let { s ->
             add(stringResource(R.string.folder_sessions, s.mapNotNull { sessionLabel(TradeDto.Session.entries.firstOrNull { e -> e.value == it.value }) }.joinToString(", ")))
         }
-        f.result?.let { add(stringResource(when (it) { TradeFilterDto.Result.win -> R.string.filter_wins; TradeFilterDto.Result.loss -> R.string.filter_losses; else -> R.string.filter_breakeven })) }
-        if (f.ruleBroken == true) add(stringResource(R.string.filter_rule_broken))
+        f.setupIds?.takeIf { it.isNotEmpty() }?.let { add(stringResource(R.string.folder_setups, names(it, setupNames))) }
+        f.variantIds?.takeIf { it.isNotEmpty() }?.let { add(stringResource(R.string.folder_variants, names(it, variantNames))) }
+        f.instrumentIds?.takeIf { it.isNotEmpty() }?.let { add(stringResource(R.string.folder_pairs, names(it, pairNames))) }
+        f.tagIds?.takeIf { it.isNotEmpty() }?.let { add(stringResource(R.string.folder_tags, names(it, choices.tags.associate { t -> t.id to t.name }))) }
+        when (f.result) {
+            TradeFilterDto.Result.win -> add(stringResource(R.string.filter_wins))
+            TradeFilterDto.Result.loss -> add(stringResource(R.string.filter_losses))
+            TradeFilterDto.Result.breakeven -> add(stringResource(R.string.filter_breakeven))
+            TradeFilterDto.Result.open -> add(stringResource(R.string.filter_open))
+            else -> {}
+        }
+        when (f.ruleBroken) {
+            true -> add(stringResource(R.string.filter_rule_broken))
+            false -> add(stringResource(R.string.folder_rules_followed))
+            null -> {}
+        }
         if (f.accountIds.isNullOrEmpty()) add(stringResource(R.string.all_accounts))
+        else add(stringResource(R.string.folder_accounts, names(f.accountIds, choices.accounts.associate { it.id to it.name })))
         f.lastDays?.let { add(pluralStringResource(R.plurals.last_days, it.toInt(), it.toInt())) }
     }
-    if (chips.isEmpty()) return
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         chips.forEach {
-            Text(it, style = text(12), modifier = Modifier.border(1.dp, JbColors.border, RoundedCornerShape(99.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
+            Text(it, style = text(12), modifier = Modifier.background(JbColors.app, RoundedCornerShape(99.dp)).border(1.dp, JbColors.border, RoundedCornerShape(99.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
         }
     }
 }

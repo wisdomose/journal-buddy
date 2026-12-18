@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.math.BigDecimal
@@ -398,5 +399,45 @@ class JournalE2eTest : E2eTest() {
         waitFor(hasTestTag("cell-Trades-0") and hasText("2"))
         waitFor(hasTestTag("cell-WinRate-1-best") and hasText("100%"))
         waitFor(hasTestTag("cell-WinRate-0") and hasText("50%"))
+    }
+
+    @Test fun createAFolderWithAFilterAndSeeItsTrades() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val account = user.account()
+        // +2R and −1R. The folder filters by result, not by date, so the time of day doesn't matter.
+        val win = user.closedTrade(account, exitPrice = "1.08770")
+        val loss = user.closedTrade(account, exitPrice = "1.08290")
+        launchSignedIn(user.token)
+        tradeSynced(win)
+        tradeSynced(loss)
+
+        click("tab-more")
+        click("folder-create")
+        type("folder-name", "Winners")
+        clickText(s(R.string.filter_wins))
+        waitFor(hasTestTag("folder-count") and hasText(context.resources.getQuantityString(R.plurals.trades_count, 1, 1)))
+        click("folder-save")
+
+        // Saving opens the folder, with the server's answer for its filter.
+        waitTag("folder-trade-$win")
+        waitFor(hasTestTag("folder-trades") and hasText("1"))
+        assertTrue(compose.onAllNodes(hasTestTag("folder-trade-$loss"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        eventually(what = "the folder on the server") {
+            val folder = user.get("/folders").obj["items"]!!.jsonArray.single().jsonObject
+            folder.str("name") == "Winners" && folder["filter"]!!.jsonObject.str("result") == "win"
+        }
+    }
+
+    @Test fun searchANoteAndOpenTheTrade() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val account = user.account()
+        val id = user.openTrade(account, notes = "Moved stop to breakeven too early")
+        launchSignedIn(user.token)
+        tradeSynced(id)
+
+        click("dashboard-search")
+        type("search-field", "breakeven")
+        click("search-trade-$id")
+        waitTag("trade-actions")
     }
 }

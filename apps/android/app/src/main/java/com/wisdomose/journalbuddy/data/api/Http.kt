@@ -6,11 +6,13 @@ import com.wisdomose.journalbuddy.api.apis.AuthApi
 import com.wisdomose.journalbuddy.api.apis.CalendarApi
 import com.wisdomose.journalbuddy.api.apis.CompareApi
 import com.wisdomose.journalbuddy.api.apis.DashboardApi
+import com.wisdomose.journalbuddy.api.apis.FoldersApi
 import com.wisdomose.journalbuddy.api.apis.FxRatesApi
 import com.wisdomose.journalbuddy.api.apis.MeApi
 import com.wisdomose.journalbuddy.api.apis.PlaybookApi
 import com.wisdomose.journalbuddy.api.apis.ReviewsApi
 import com.wisdomose.journalbuddy.api.apis.ScreenshotsApi
+import com.wisdomose.journalbuddy.api.apis.SearchApi
 import com.wisdomose.journalbuddy.api.apis.SettingsApi
 import com.wisdomose.journalbuddy.api.apis.SyncApi
 import com.wisdomose.journalbuddy.api.apis.TradesApi
@@ -167,6 +169,8 @@ class Http(baseUrl: String, session: SessionGate, logCalls: Boolean = BuildConfi
     val analytics: AnalyticsApi = retrofit.create(AnalyticsApi::class.java)
     val playbook: PlaybookApi = retrofit.create(PlaybookApi::class.java)
     val compare: CompareApi = retrofit.create(CompareApi::class.java)
+    val folders: FoldersApi = retrofit.create(FoldersApi::class.java)
+    val search: SearchApi = retrofit.create(SearchApi::class.java)
     val playbookPatches: PlaybookPatches = retrofit.create(PlaybookPatches::class.java)
 
     /**
