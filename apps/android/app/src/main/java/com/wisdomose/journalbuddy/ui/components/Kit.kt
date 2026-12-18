@@ -530,3 +530,12 @@ fun JbDialog(onDismiss: () -> Unit, @DrawableRes icon: Int, iconTint: Color, ico
 fun GreyBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().background(JbColors.rail, JbShapes.button).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
 }
+
+/** An on/off switch drawn in the frames' palette: black track when on, the knob at the end it points to. Its row takes the tap. */
+@Composable
+fun SwitchMark(checked: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(40.dp, 24.dp).background(if (checked) JbColors.black else JbColors.tint2, CircleShape).padding(3.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) { Box(Modifier.size(18.dp).background(JbColors.app, CircleShape)) }
+}

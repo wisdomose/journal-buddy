@@ -440,4 +440,39 @@ class JournalE2eTest : E2eTest() {
         click("search-trade-$id")
         waitTag("trade-actions")
     }
+
+    @Test fun createAReportAndSeeItsFigures() {
+        val user = E2eApi.User(E2eApi.signUp())
+        val account = user.account()
+        // +2R and −1R, closed within the last half hour.
+        val win = user.closedTrade(account, exitPrice = "1.08770")
+        val loss = user.closedTrade(account, exitPrice = "1.08290")
+        launchSignedIn(user.token)
+        tradeSynced(win)
+        tradeSynced(loss)
+
+        click("tab-more")
+        clickText(s(R.string.more_reports))
+        click("reports-new")
+        // "Last 90 days" ends today on the user's clock, so both trades are in it whatever the time of day.
+        click("report-period")
+        clickText(s(R.string.range_last_90))
+        clickText(s(R.string.apply))
+        type("report-name", "E2E report")
+        click("report-create")
+
+        // Creating opens the report with the server's numbers: net +1R over 2 trades, half won.
+        waitFor(hasTestTag("report-net") and hasText("+1.0R"))
+        waitFor(hasTestTag("report-trades") and hasText("2"))
+        waitFor(hasTestTag("report-win-rate") and hasText("50%"))
+        find("report-table-trades-0")
+
+        // The CSV export reads the report's trades from the server.
+        val id = user.get("/reports").obj["items"]!!.jsonArray.single().jsonObject.str("id")!!
+        val csv = runBlocking { container.reports.csv(id, "e2e.csv") }
+        assertTrue(csv is com.wisdomose.journalbuddy.data.journal.ActionResult.Ok)
+        val rows = (csv as com.wisdomose.journalbuddy.data.journal.ActionResult.Ok).value.readText().trim().lines()
+        assertEquals(3, rows.size)
+        assertTrue(rows.drop(1).all { it.contains("EURUSD") })
+    }
 }

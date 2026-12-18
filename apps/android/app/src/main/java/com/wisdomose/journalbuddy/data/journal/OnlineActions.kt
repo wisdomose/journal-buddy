@@ -77,12 +77,18 @@ class OnlineActions(private val http: Http, private val dao: JournalDao, private
             .also { if (it is ActionResult.Ok) dao.deleteTransactions(listOf(transactionId)) }
             .synced().then { }
 
-    suspend fun putSettings(current: SettingsDto, timezone: String = current.timezone, unit: PutSettingsDto.DisplayUnit? = null, baseCurrency: String = current.baseCurrency): ActionResult<Unit> {
+    suspend fun putSettings(
+        current: SettingsDto,
+        timezone: String = current.timezone,
+        unit: PutSettingsDto.DisplayUnit? = null,
+        baseCurrency: String = current.baseCurrency,
+        monthlyReports: Boolean = current.monthlyReports,
+    ): ActionResult<Unit> {
         val body = PutSettingsDto(
             timezone = timezone,
             displayUnit = unit ?: PutSettingsDto.DisplayUnit.entries.first { it.value == current.displayUnit.value },
             baseCurrency = baseCurrency,
-            monthlyReports = current.monthlyReports,
+            monthlyReports = monthlyReports,
         )
         return call { http.settings.settingsPut(body, current.version.toString()) }
             .also { if (it is ActionResult.Ok) dao.upsertSettings(SettingsEntity(body = it.value)) }

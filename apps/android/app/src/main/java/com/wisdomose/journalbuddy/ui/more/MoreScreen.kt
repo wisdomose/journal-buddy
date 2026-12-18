@@ -78,7 +78,7 @@ class MoreViewModel(c: AppContainer) : OnlineFormViewModel(c) {
     fun create(name: String, filter: FolderFilter, onDone: (String) -> Unit) = run({ c.folders.create(name, filter.toDto()) }, onDone)
 }
 
-/** `Mobile — More`: only what exists in the app so far (analytics, playbook, compare, search, saved folders, accounts, settings). */
+/** `Mobile — More`: only what exists in the app so far (analytics, playbook, compare, reports, search, saved folders, accounts, settings). */
 @Composable
 fun MoreScreen(
     onAccounts: () -> Unit,
@@ -88,6 +88,7 @@ fun MoreScreen(
     onPlaybook: () -> Unit,
     onCompare: () -> Unit,
     onSearch: () -> Unit,
+    onReports: () -> Unit,
 ) {
     val vm = containerViewModel { MoreViewModel(it) }
     val folders by vm.folders.collectAsStateWithLifecycle()
@@ -104,6 +105,7 @@ fun MoreScreen(
                     value = setups.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.setups_count, it, it) },
                 )
                 ListRow(stringResource(R.string.more_compare), first = false, icon = JbIcons.columns3, titleSize = 15, onClick = onCompare)
+                ListRow(stringResource(R.string.more_reports), first = false, icon = JbIcons.fileChart, titleSize = 15, onClick = onReports)
                 ListRow(stringResource(R.string.search), first = false, icon = JbIcons.search, titleSize = 15, onClick = onSearch)
             }
         }

@@ -3,6 +3,7 @@ package com.wisdomose.journalbuddy.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +59,7 @@ import com.wisdomose.journalbuddy.ui.components.OptionRow
 import com.wisdomose.journalbuddy.ui.components.PrimaryButton
 import com.wisdomose.journalbuddy.ui.components.SearchBox
 import com.wisdomose.journalbuddy.ui.components.SecondaryButton
+import com.wisdomose.journalbuddy.ui.components.SwitchMark
 import com.wisdomose.journalbuddy.ui.components.SectionLabel
 import com.wisdomose.journalbuddy.ui.components.SmallButton
 import com.wisdomose.journalbuddy.ui.components.text
@@ -81,12 +83,12 @@ class SettingsViewModel(c: AppContainer) : JournalViewModel(c) {
     var busy by mutableStateOf(false); private set
     var problem by mutableStateOf<Int?>(null)
 
-    fun put(timezone: String? = null, unit: PutSettingsDto.DisplayUnit? = null, base: String? = null, onDone: () -> Unit) {
+    fun put(timezone: String? = null, unit: PutSettingsDto.DisplayUnit? = null, base: String? = null, monthlyReports: Boolean? = null, onDone: () -> Unit) {
         val current = settings.value ?: return
         busy = true
         problem = null
         viewModelScope.launch {
-            when (val r = c.online.putSettings(current, timezone ?: current.timezone, unit, base ?: current.baseCurrency)) {
+            when (val r = c.online.putSettings(current, timezone ?: current.timezone, unit, base ?: current.baseCurrency, monthlyReports ?: current.monthlyReports)) {
                 is ActionResult.Ok -> onDone()
                 ActionResult.Offline -> problem = R.string.offline_title
                 is ActionResult.Failed -> problem = if (r.code == "version_conflict") R.string.changed_elsewhere else R.string.action_failed
@@ -163,8 +165,18 @@ fun SettingsScreen(onBack: () -> Unit, onSecurity: () -> Unit, onChangePassword:
                 ListRow(stringResource(R.string.settings_session_times), first = false, icon = JbIcons.clock, value = stringResource(R.string.settings_sessions_value), enabled = s != null, onClick = { sheet = "sessions" })
                 ListRow(stringResource(R.string.settings_show_results), first = false, icon = JbIcons.ruler, value = s?.let { unitLabel(it.displayUnit) }, enabled = online && s != null, onClick = { sheet = "units" })
                 ListRow(stringResource(R.string.settings_base_currency), first = false, icon = JbIcons.dollarSign, value = s?.baseCurrency, enabled = online && s != null, onClick = { sheet = "units" })
+                // The monthly job's reports (PLAN.md §7, `monthlyReports`); no frame has it, so it is a row like the others.
+                Box(Modifier.testTag("settings-monthly-reports")) {
+                    ListRow(
+                        stringResource(R.string.settings_monthly_reports), first = false, icon = JbIcons.fileChart, chevron = false,
+                        enabled = online && s != null && !vm.busy,
+                        onClick = { s?.let { vm.put(monthlyReports = !it.monthlyReports) { } } },
+                        trailing = { SwitchMark(s?.monthlyReports == true) },
+                    )
+                }
             }
         }
+        vm.problem?.let { p -> if (sheet == null) item { Banner(BannerKind.Error, JbIcons.circleAlert, stringResource(p)) } }
         item { SectionLabel(stringResource(R.string.settings_security)) }
         item {
             ListPanel {

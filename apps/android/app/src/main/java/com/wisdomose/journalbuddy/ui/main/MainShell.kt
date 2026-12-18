@@ -71,6 +71,8 @@ import com.wisdomose.journalbuddy.ui.navigation.rememberNavMotion
 import com.wisdomose.journalbuddy.ui.playbook.PlaybookScreen
 import com.wisdomose.journalbuddy.ui.playbook.SetupScreen
 import com.wisdomose.journalbuddy.ui.playbook.VariantScreen
+import com.wisdomose.journalbuddy.ui.reports.ReportScreen
+import com.wisdomose.journalbuddy.ui.reports.ReportsScreen
 import com.wisdomose.journalbuddy.ui.review.DailyReviewScreen
 import com.wisdomose.journalbuddy.ui.search.SearchScreen
 import com.wisdomose.journalbuddy.ui.settings.ChangePasswordScreen
@@ -106,6 +108,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class VariantRoute(val setupId: String, val variantId: String)
 /** Compare: [items] as `ComparePick.encode` writes them; [pick] opens the picker first; [setupId] leads in it. */
 @Serializable data class CompareRoute(val items: String = "", val pick: Boolean = false, val setupId: String = "")
+@Serializable data object ReportsRoute
+@Serializable data class ReportRoute(val id: String)
 
 /**
  * What Log trade is opened for: a new trade, an edit, or a copy of one as a new trade. [opening] tells two
@@ -269,8 +273,11 @@ private fun ShellNavHost(nav: NavHostController) {
                 onPlaybook = { nav.navigate(PlaybookRoute) },
                 onCompare = { nav.navigate(CompareRoute(pick = true)) },
                 onSearch = { nav.navigate(SearchRoute) },
+                onReports = { nav.navigate(ReportsRoute) },
             )
         }
+        composable<ReportsRoute> { ReportsScreen(onBack = back, onReport = { nav.navigate(ReportRoute(it)) }) }
+        composable<ReportRoute> { ReportScreen(it.toRoute<ReportRoute>().id, onBack = back) }
         composable<SearchRoute> { SearchScreen(onBack = back, onReview = { nav.navigate(ReviewRoute(it)) }) }
         composable<AnalyticsRoute> { AnalyticsScreen(onBack = back) }
         composable<PlaybookRoute> {

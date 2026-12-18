@@ -26,6 +26,7 @@ object Meta {
     const val ANALYTICS = "cache.analytics"
     const val COMPARE = "cache.compare"
     const val SEARCH = "cache.search"
+    const val REPORTS = "cache.reports"
     /** The account the screens show; none for all of them. */
     const val SELECTED_ACCOUNT = "ui.account"
 }

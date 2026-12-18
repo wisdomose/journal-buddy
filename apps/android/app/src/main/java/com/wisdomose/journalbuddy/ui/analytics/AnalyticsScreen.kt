@@ -349,7 +349,7 @@ private fun DistributionCard(d: DistributionDto) {
 }
 
 @Composable
-private fun breakName(kind: RuleBreakCostDto.Kind): String = stringResource(
+fun breakName(kind: RuleBreakCostDto.Kind): String = stringResource(
     when (kind) {
         RuleBreakCostDto.Kind.unchecked_rule -> R.string.break_unchecked
         RuleBreakCostDto.Kind.risk_above_limit -> R.string.break_risk

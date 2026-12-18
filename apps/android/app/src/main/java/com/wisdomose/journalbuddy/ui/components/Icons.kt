@@ -88,6 +88,12 @@ object JbIcons {
     val shield = Lucide.drawable.lucide_ic_shield
     val hourglass = Lucide.drawable.lucide_ic_hourglass
     val target = Lucide.drawable.lucide_ic_target
+    val fileText = Lucide.drawable.lucide_ic_file_text
+    /** Lucide renamed "file-bar-chart" (the More frame's Reports icon) to "file-chart-column-increasing". */
+    val fileChart = Lucide.drawable.lucide_ic_file_chart_column_increasing
+    val download = Lucide.drawable.lucide_ic_download
+    val printer = Lucide.drawable.lucide_ic_printer
+    val share2 = Lucide.drawable.lucide_ic_share_2
 }
 
 @Composable

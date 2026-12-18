@@ -11,6 +11,7 @@ import com.wisdomose.journalbuddy.data.journal.Journal
 import com.wisdomose.journalbuddy.data.journal.OnlineActions
 import com.wisdomose.journalbuddy.data.journal.FolderActions
 import com.wisdomose.journalbuddy.data.journal.PlaybookActions
+import com.wisdomose.journalbuddy.data.journal.ReportActions
 import com.wisdomose.journalbuddy.data.journal.ScreenshotFiles
 import com.wisdomose.journalbuddy.data.session.KeystoreKey
 import com.wisdomose.journalbuddy.data.session.SessionStore
@@ -37,11 +38,15 @@ class AppContainer(private val context: Context) {
     val online = OnlineActions(http, database.dao(), syncer)
     val playbook = PlaybookActions(http, database.dao(), syncer)
     val folders = FolderActions(http, database.dao(), syncer)
+    /** Exported CSVs wait here to be saved or shared (res/xml/file_paths.xml shares this folder). */
+    val exportDir = java.io.File(context.cacheDir, "exports")
+    val reports = ReportActions(http, database.dao(), exportDir)
 
     /** Everything of the signed-in user's on this phone: the journal, its files and queued work. */
     suspend fun wipeJournal() {
         syncer.cancel()
         journal.wipe(screenshotFiles.dir)
+        exportDir.deleteRecursively()
     }
 
     /**
