@@ -1,6 +1,7 @@
 package com.wisdomose.journalbuddy.e2e
 
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextInput
@@ -388,8 +389,8 @@ class JournalE2eTest : E2eTest() {
         click("setup-London breakout")
         // Opens with the setup's variants, the main one first.
         click("setup-compare")
-        waitFor(hasTestTag("compare-chip-0") and hasText("Base"))
-        waitFor(hasTestTag("compare-chip-1") and hasText("Tight stop"))
+        waitFor(hasTestTag("compare-chip-0") and hasAnyDescendant(hasText("Base")))
+        waitFor(hasTestTag("compare-chip-1") and hasAnyDescendant(hasText("Tight stop")))
         waitTag("finding-higher_avg_r")
         find("cell-AvgR-1-best")
         waitFor(hasTestTag("cell-AvgR-1-best") and hasText(Format.r(BigDecimal("2.0"))))
